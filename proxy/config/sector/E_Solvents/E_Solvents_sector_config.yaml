@@ -121,8 +121,6 @@ corine:
   l3_codes_industrial:
     - 121
     - 133
-  l3_codes_transport:
-    - 122
   
 # OSM from fugitive_layers.gpkg (plugin default layer name ``osm_energy_polygons`` unless you rebuilt with --layer).
 osm:
@@ -133,7 +131,6 @@ osm:
     line: 0
     polygon: 25
   layer_order:
-    - osm_roads
     - osm_landuse
     - osm_buildings
     - osm_aeroway
@@ -166,22 +163,6 @@ osm:
               - building: warehouse
               - building: service
               - aeroway: true
-    roads:
-      slots:
-        - id: roads
-          buffer_m:
-            line: 5
-          match:
-            any_of:
-              - highway: motorway
-              - highway: motorway_link
-              - highway: trunk
-              - highway: trunk_link
-              - highway: primary
-              - highway: primary_link
-              - highway: secondary
-              - highway: secondary_link
-              # tertiary + residential omitted for faster national runs (dense OSM line count)
 
 weights:
   household:
@@ -194,9 +175,6 @@ weights:
   industrial:
     w_corine_industrial: 0.6
     w_osm_industrial: 0.4
-  infrastructure:
-    w_osm_roads: 0.8
-    w_corine_transport: 0.2
 
 
 beta:
@@ -204,42 +182,34 @@ beta:
     household: 1.0
     service: 0.0
     industrial: 0.0
-    infrastructure: 0.0
   coating_application:
     household: 0.3
     service: 0.25
     industrial: 0.45
-    infrastructure: 0.0
   degreasing:
     household: 0.0
     service: 0.2  
     industrial: 0.8
-    infrastructure: 0.0
   dry_cleaning:
     household: 0.0
     service: 1.0
     industrial: 0.0
-    infrastructure: 0.0
   chemical_products:
     household: 0.0
     service: 0.0
     industrial: 1.0
-    infrastructure: 0.0
   printing:
     household: 0.0
     service: 0.5
     industrial: 0.5
-    infrastructure: 0.0
   pops_heavy_metals:
     household: 1.0
     service: 0.0
     industrial: 0.0
-    infrastructure: 0.0
   other:
     household: 0.2
     service: 0.3
     industrial: 0.5
-    infrastructure: 0.0
 
 area_weights_debug:
   viz_pollutants:

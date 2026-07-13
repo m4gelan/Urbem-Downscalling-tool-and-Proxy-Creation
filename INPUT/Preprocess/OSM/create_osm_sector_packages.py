@@ -14,7 +14,7 @@ import yaml
 # Top of file — user edits here only
 
 SECTORS = ["waste", "solvents", "offroad", 'shipping', "industry", "fugitive", "aviation", "agricultural"]
-SECTORS_ENABLED = ["shipping"]  #[s for s in SECTORS if s != "waste"]
+SECTORS_ENABLED = ["Agricultural"]  #[s for s in SECTORS if s != "waste"]
 COUNTRY = "Greece"  # maps to NUTS CNTR_CODE 
 OUTPUT_DIR = f"INPUT/Proxy/OSM/{COUNTRY}"  # GeoPackage output folder (repo-relative or absolute)
 LOG_LEVEL = "DEBUG"  # DEBUG | INFO | WARNING | ERROR

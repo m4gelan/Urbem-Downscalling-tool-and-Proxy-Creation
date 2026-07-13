@@ -108,18 +108,16 @@ def compute_E_solvents_S_by_activity(
     corine_map_household: np.ndarray,
     corine_map_service: np.ndarray,
     corine_map_industrial: np.ndarray,
-    corine_map_transport: np.ndarray,
     population_z: np.ndarray,
     weights_cfg: dict[str, Any],
 ) -> dict[str, np.ndarray]:
     """
-    Linear mixture ``S`` per activity archetype (household, service, industrial, infrastructure).
+    Linear mixture ``S`` per activity archetype (household, service, industrial).
     """
     pop = np.nan_to_num(np.asarray(population_z, dtype=np.float64), nan=0.0, posinf=0.0, neginf=0.0)
     c_household = _clip_01(corine_map_household)
     c_service = _clip_01(corine_map_service)
     c_industrial = _clip_01(corine_map_industrial)
-    c_transport = _clip_01(corine_map_transport)
 
     out: dict[str, np.ndarray] = {}
 
@@ -136,11 +134,6 @@ def compute_E_solvents_S_by_activity(
     w3 = _strip_weight_row(weights_cfg.get("industrial"))
     out["industrial"] = float(w3["w_corine_industrial"]) * c_industrial + _osm_term(
         osm_rasters_by_subgroup, "industrial", [("industrial", "w_osm_industrial")], w3
-    )
-
-    w4 = _strip_weight_row(weights_cfg.get("infrastructure"))
-    out["infrastructure"] = float(w4["w_corine_transport"]) * c_transport + _osm_term(
-        osm_rasters_by_subgroup, "roads", [("roads", "w_osm_roads")], w4
     )
 
     return out
@@ -454,10 +447,13 @@ def normalize_W_per_cams_cell(
     S: np.ndarray,
     cell_id: np.ndarray,
     cams_cells: dict[int, dict[str, Any]],
+    *,
+    uniform_if_empty: bool = True,
 ) -> np.ndarray:
     """
     ``W_j = S_j / sum_{k in C} S_k`` for pixels ``j`` in the same CAMS cell ``C``.
-    If ``sum_{k in C} S_k == 0`` but the cell has valid pixels, ``W_j = 1 / |C|``.
+    If ``sum_{k in C} S_k == 0`` but the cell has valid pixels and ``uniform_if_empty``,
+    ``W_j = 1 / |C|``. Otherwise those pixels stay ``0``.
     Pixels with ``cell_id < 0`` get ``0``.
     """
     if not cams_cells:
@@ -491,8 +487,9 @@ def normalize_W_per_cams_cell(
         c = counts[cid]
         pos = valid & (d > 0.0)
         np.divide(w, d, out=out_flat[start:end], where=pos)
-        uniform = valid & (d <= 0.0) & (c > 0)
-        out_flat[start:end][uniform] = (1.0 / c[uniform]).astype(np.float32)
+        if uniform_if_empty:
+            uniform = valid & (d <= 0.0) & (c > 0)
+            out_flat[start:end][uniform] = (1.0 / c[uniform]).astype(np.float32)
 
     return out_flat.reshape(S.shape)
 

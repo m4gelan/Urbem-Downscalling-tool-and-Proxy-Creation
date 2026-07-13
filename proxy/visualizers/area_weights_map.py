@@ -106,7 +106,6 @@ SECTOR_LAYER_STYLES: dict[str, dict[str, LayerStyle]] = {
         "household": LayerStyle("S household (CORINE res + pop z)", cmap="YlOrRd", vmin=0.0, vmax=1.0, show=True),
         "service": LayerStyle("S service (CORINE urban + service + OSM)", cmap="YlOrRd", vmin=0.0, vmax=1.0, show=True),
         "industrial": LayerStyle("S industrial (CORINE + OSM)", cmap="YlOrRd", vmin=0.0, vmax=1.0, show=True),
-        "infrastructure": LayerStyle("S infrastructure (CORINE transport + OSM roads)", cmap="YlOrRd", vmin=0.0, vmax=1.0, show=True),
         "wp_default": LayerStyle("W fused pollutant", cmap="plasma", scale_per_cams=True, show=True, opacity=0.86),
         "wp_nmvoc": LayerStyle("W fused NMVOC", cmap="plasma", scale_per_cams=True, show=True),
         "wp_pm10": LayerStyle("W fused PM10", cmap="plasma", scale_per_cams=True, show=True),
@@ -176,7 +175,10 @@ SECTOR_LAYER_STYLES: dict[str, dict[str, LayerStyle]] = {
         "w_group_inorganic_n": LayerStyle("W inorganic N", cmap="inferno", scale_per_cams=True, show=False),
         "w_group_crop_nmvoc": LayerStyle("W crop NMVOC", cmap="inferno", scale_per_cams=True, show=False),
         "w_group_broad_agricultural": LayerStyle("W broad agricultural", cmap="inferno", scale_per_cams=True, show=False),
-        "w_group_biomass_burning": LayerStyle("W biomass burning", cmap="inferno", scale_per_cams=True, show=False),
+        "w_group_biomass_burning": LayerStyle(
+            "W biomass burning", cmap="inferno", scale_per_cams=True, show=False,
+            nearest=True, zeros_transparent=True,
+        ),
         "w_poll_nh3": LayerStyle("W fused NH3", cmap="plasma", scale_per_cams=True, show=True),
         "w_poll_nmvoc": LayerStyle("W fused NMVOC", cmap="plasma", scale_per_cams=True, show=False),
     },
@@ -1500,7 +1502,6 @@ def write_c_othercombustion_area_weights_debug_map(
         "u111": x_build.u111.astype(np.uint8),
         "u112": x_build.u112.astype(np.uint8),
         "u121": x_build.u121.astype(np.uint8),
-        "u221": x_build.u221.astype(np.uint8),
     }
     for cls in viz_classes:
         arrays[f"S_{cls}"] = np.asarray(x_build.stock_by_class[cls], dtype=np.float32)
@@ -1584,9 +1585,8 @@ def write_e_solvents_area_weights_debug_map(
         return _crop_array_window(a, row_off, col_off, hh, ww)
 
     arrays: dict[str, np.ndarray] = {}
-    for act in ("household", "service", "industrial", "infrastructure"):
-        if act in S_archetype:
-            arrays[act] = crop(S_archetype[act]).astype(np.float32)
+    for act, arr in S_archetype.items():
+        arrays[act] = crop(arr).astype(np.float32)
     for pk, a in W_pollutant.items():
         arrays[f"wp_{pk}"] = crop(a).astype(np.float32)
     # Re-use emit with pre-cropped window: fake full grid via sub_tr on cropped arrays

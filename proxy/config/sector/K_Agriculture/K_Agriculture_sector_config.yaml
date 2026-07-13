@@ -182,6 +182,8 @@ VIIRS:
   type : [0]
   confidence : ['n', 'h']
   frp_threshold : 1
+  frp_buffer_min_m : 100
+  frp_buffer_max_m : 1000
   buffer_m : 200
 
 weights:

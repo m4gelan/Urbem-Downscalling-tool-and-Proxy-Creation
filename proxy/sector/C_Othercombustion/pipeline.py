@@ -158,7 +158,6 @@ def build(
             u111=np.empty((0, 0), dtype=np.uint8),
             u112=np.empty((0, 0), dtype=np.uint8),
             u121=np.empty((0, 0), dtype=np.uint8),
-            u221=np.empty((0, 0), dtype=np.uint8),
         )
         gc.collect()
 

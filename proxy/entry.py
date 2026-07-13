@@ -39,21 +39,25 @@ POINT_MATCHING = False
 
 # Select countries to build — processed one by one
 COUNTRIES = [
-    "Italy",
+    "Austria",
+    "Netherlands",
+    "Spain",
+    "Germany",
+    "France",
 ]
 
 CITY = "Cremona" # City for debug maps
 
 # Info skips all, debug creates maps and other logs
-LOG_LEVEL = "DEBUG" # INFO | DEBUG option
-MAP_TYPE = 'INTERACTIVE' # INTERACTIVE for html map, FIXED_IMAGE for png maps for debug maps
+LOG_LEVEL = "INFO" # INFO | DEBUG option
+MAP_TYPE = 'FIXED_IMAGE' # INTERACTIVE for html map, FIXED_IMAGE for png maps for debug maps
 
 EPSG_CRS = "EPSG:3035"
 RESOLUTION_M = 100.0
 PAD_M = 10.0
 
 # CAMS inventory year for proxy weights and point matching (2019 | 2021)
-CAMS_YEAR = 2021
+CAMS_YEAR = 2019
 
 filepaths_path = "proxy/config/filepaths.yaml"
 

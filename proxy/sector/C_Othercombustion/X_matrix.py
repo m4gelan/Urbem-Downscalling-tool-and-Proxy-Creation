@@ -32,7 +32,6 @@ class XBuildResult:
     u111: np.ndarray
     u112: np.ndarray
     u121: np.ndarray
-    u221: np.ndarray
     stock_by_class: dict[str, np.ndarray]
     load_by_class: dict[str, np.ndarray]
 
@@ -53,9 +52,8 @@ def _u_rural(
     u111: np.ndarray,
     u112: np.ndarray,
     u121: np.ndarray,
-    u221: np.ndarray,
 ) -> np.ndarray:
-    not_urb = (u111 < 0.5) & (u112 < 0.5) & (u121 < 0.5) & (u221 < 0.5)
+    not_urb = (u111 < 0.5) & (u112 < 0.5) & (u121 < 0.5)
     return ((ghsl_rural > 0.5) & not_urb).astype(np.float32)
 
 
@@ -67,7 +65,6 @@ def stock_support(
     u111: np.ndarray,
     u112: np.ndarray,
     u121: np.ndarray,
-    u221: np.ndarray,
     u_rural: np.ndarray,
 ) -> np.ndarray:
     sector, key = _CLASS_STOCK_KEY[class_name]
@@ -78,7 +75,6 @@ def stock_support(
         float(w["weight_corine_111"]) * u111
         + float(w["weight_corine_112"]) * u112
         + float(w["weight_corine_121"]) * u121
-        + float(w["weight_corine_221"]) * u221
         + float(w["weight_ghsl_smod"]) * u_rural
     )
     if w["use_population"]:
@@ -146,7 +142,6 @@ def build_x_matrix(
     l3_111 = [int(x) for x in corine_cfg.get("l3_code_111", [111])]
     l3_112 = [int(x) for x in corine_cfg.get("l3_code_112", [112])]
     l3_121 = [int(x) for x in corine_cfg.get("l3_code_121", [121])]
-    l3_221 = [int(x) for x in corine_cfg["l3_code_221"]]
 
     cams_cells, cams_grid = load_sector_cells_mask(
         repo_root / str(cams_filepath).replace("\\", "/"),
@@ -167,11 +162,8 @@ def build_x_matrix(
     u112, _, _, _ = load_corine(
         corine_path, l3_112, corine_band, cams_cells, cams_grid, need_cell_id=False,
     )
-    u121, _, _, _ = load_corine(
-        corine_path, l3_121, corine_band, cams_cells, cams_grid, need_cell_id=False,
-    )
-    u221, _, _, cell_id = load_corine(
-        corine_path, l3_221, corine_band, cams_cells, cams_grid,
+    u121, _, _, cell_id = load_corine(
+        corine_path, l3_121, corine_band, cams_cells, cams_grid,
     )
     ch, cw = u111.shape
 
@@ -218,7 +210,7 @@ def build_x_matrix(
     H_nres_z = z_score_inside(np.asarray(H_nres, dtype=np.float32), inside, upper_quantile=0.99, rescale_to_01=True)
     del H_nres
 
-    u_rural = _u_rural(ghsl_rural, u111, u112, u121, u221)
+    u_rural = _u_rural(ghsl_rural, u111, u112, u121)
 
     X = np.zeros((ch, cw, len(MODEL_CLASSES)), dtype=np.float32)
     stock_by_class: dict[str, np.ndarray] = {}
@@ -226,7 +218,7 @@ def build_x_matrix(
     for ki, cls in enumerate(MODEL_CLASSES):
         S = stock_support(
             cls, stock_cfg,
-            pop_z=pop_z, u111=u111, u112=u112, u121=u121, u221=u221, u_rural=u_rural,
+            pop_z=pop_z, u111=u111, u112=u112, u121=u121, u_rural=u_rural,
         )
         L = load_support(
             cls, load_cfg, pop_z=pop_z, H_res_z=H_res_z, H_nres_z=H_nres_z, shape=(ch, cw),
@@ -250,7 +242,6 @@ def build_x_matrix(
         u111=u111,
         u112=u112,
         u121=u121,
-        u221=u221,
         stock_by_class=stock_by_class,
         load_by_class=load_by_class,
     )

@@ -6,7 +6,7 @@ import pandas as pd
 import yaml
 from pyproj import Transformer
 
-from lines_osm import POLLUTANTS, distribute_roads_to_lines
+from lines_osm import LINE_COLS, POLLUTANTS, distribute_roads_to_lines
 
 ROADS_SNAP = 7
 ROAD_CATEGORIES = ("F1", "F2", "F3", "F4")
@@ -41,6 +41,32 @@ def load_config(path: Path) -> dict:
 def domain_box(cfg: dict) -> tuple[float, float, float, float]:
     d = cfg["domain"]
     return float(d["xmin"]), float(d["ymin"]), float(d["xmax"]), float(d["ymax"])
+
+
+def load_factors(output_dir: Path) -> dict[str, dict[str, float]]:
+    path = output_dir / "factors.txt"
+    if not path.is_file():
+        raise FileNotFoundError(f"missing {path}")
+    with open(path, encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    if "multipicative_factor_per_gnfr" not in data:
+        raise KeyError(f"{path}: missing multipicative_factor_per_gnfr")
+    return data["multipicative_factor_per_gnfr"]
+
+
+def gnfr_factors(factors: dict[str, dict[str, float]], key: str) -> dict[str, float]:
+    """Per-pollutant factors for a GNFR key. Sparse override: missing key -> no scaling."""
+    return factors.get(key) or {}
+
+
+def scale_emissions(df: pd.DataFrame, factors: dict[str, float]) -> pd.DataFrame:
+    if df.empty or not factors:
+        return df
+    out = df.copy()
+    out["emission"] = out["emission"].astype(float) * out["pollutant"].map(
+        lambda p: float(factors.get(p, 1.0))
+    )
+    return out
 
 
 def clip_point_rows(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
@@ -184,7 +210,7 @@ def to_area_rows(df: pd.DataFrame, cfg: dict, internal_snap: int, step: int) -> 
     wide["zcor_sw"] = z_sw
     wide["zcor_ne"] = z_ne
     wide = wide[AREA_COLS]
-    return wide[wide[POLLUTANTS].sum(axis=1) > 0]
+    return wide
 
 
 def merge_area_rows(parts: list[pd.DataFrame]) -> pd.DataFrame:
@@ -214,7 +240,7 @@ def to_point_rows(df: pd.DataFrame, cfg: dict, internal_snap: int) -> pd.DataFra
     wide["xcor"] = wide["xcor"].round(0).astype(int)
     wide["ycor"] = wide["ycor"].round(0).astype(int)
     wide = wide[POINT_COLS]
-    return wide[wide[POLLUTANTS].sum(axis=1) > 0]
+    return wide
 
 
 def merge_point_rows(parts: list[pd.DataFrame]) -> pd.DataFrame:
@@ -242,14 +268,16 @@ def road_cells_from_csv(
     src_crs: str,
     dst_epsg: int,
     step: int,
+    factors: dict[str, float],
 ) -> pd.DataFrame:
-    df = reproject_xy(read_grid_csv(path), src_crs, dst_epsg)
+    df = scale_emissions(reproject_xy(read_grid_csv(path), src_crs, dst_epsg), factors)
     return clip_area_rows(to_area_rows(df, cfg, ROADS_SNAP, step), cfg)
 
 
 def load_road_cell_grids(
     sector_dir: Path,
     cfg: dict,
+    factors: dict[str, dict[str, float]],
     src_crs: str,
     dst_epsg: int,
     step: int,
@@ -260,13 +288,32 @@ def load_road_cell_grids(
     cat_paths = road_category_grid_paths(sector_dir)
     if cat_paths:
         return {
-            cat: road_cells_from_csv(cat_paths[cat], cfg, src_crs, dst_epsg, step)
+            cat: road_cells_from_csv(cat_paths[cat], cfg, src_crs, dst_epsg, step, gnfr_factors(factors, cat))
             for cat in ROAD_CATEGORIES
         }
     agg = sector_dir / "area_emission_grid.csv"
     if not agg.is_file():
         return None
-    return {"": road_cells_from_csv(agg, cfg, src_crs, dst_epsg, step)}
+    return {"": road_cells_from_csv(agg, cfg, src_crs, dst_epsg, step, gnfr_factors(factors, "F"))}
+
+
+LINE_MERGE_KEYS = ["snap", "xcor_start", "ycor_start", "xcor_end", "ycor_end", "elevation", "width"]
+
+
+def merge_line_rows(parts: list[pd.DataFrame]) -> pd.DataFrame:
+    parts = [p.drop(columns=["f_category"], errors="ignore") for p in parts if not p.empty]
+    if not parts:
+        return pd.DataFrame(columns=LINE_COLS)
+    template = parts[0].copy()
+    template["_row"] = range(len(template))
+    sort_cols = LINE_MERGE_KEYS + POLLUTANTS
+    sorted_parts = [template.sort_values(sort_cols).reset_index(drop=True)]
+    for part in parts[1:]:
+        sorted_parts.append(part.sort_values(sort_cols).reset_index(drop=True))
+    combined = sorted_parts[0][LINE_COLS + ["_row"]].copy()
+    for pol in POLLUTANTS:
+        combined[pol] = sum(part[pol].astype(float) for part in sorted_parts)
+    return combined.sort_values("_row").drop(columns=["_row"]).reset_index(drop=True)[LINE_COLS]
 
 
 def write_line_sources(
@@ -278,7 +325,7 @@ def write_line_sources(
     dst_epsg: int,
     city: str,
     output_dir: Path,
-) -> list[tuple[Path, int]]:
+) -> tuple[Path, int, list[tuple[Path, int]]]:
     snap, _, _ = snap_tags(cfg, ROADS_SNAP)
     domain = domain_box(cfg)
     dist_kw = {
@@ -289,20 +336,28 @@ def write_line_sources(
         "domain": domain,
         "snap": snap,
     }
-    written: list[tuple[Path, int]] = []
     if len(road_grids) == 1 and "" in road_grids:
-        lines = distribute_roads_to_lines(road_grids[""], **dist_kw)
+        combined = distribute_roads_to_lines(road_grids[""], **dist_kw)
         path = output_dir / f"line_source_{city}.csv"
-        lines.to_csv(path, index=False)
-        written.append((path, len(lines)))
-        return written
+        combined.to_csv(path, index=False)
+        return path, len(combined), []
+
+    line_sources_dir = output_dir / "line_sources"
+    line_sources_dir.mkdir(parents=True, exist_ok=True)
+    line_parts: list[pd.DataFrame] = []
+    cat_writes: list[tuple[Path, int]] = []
     for cat in ROAD_CATEGORIES:
-        cells = road_grids[cat]
-        lines = distribute_roads_to_lines(cells, **dist_kw, f_category=cat)
-        path = output_dir / f"line_source_{city}_{cat}.csv"
-        lines.to_csv(path, index=False)
-        written.append((path, len(lines)))
-    return written
+        lines = distribute_roads_to_lines(road_grids[cat], **dist_kw, f_category=cat)
+        cat_path = line_sources_dir / f"line_source_{city}_{cat}.csv"
+        lines.to_csv(cat_path, index=False)
+        cat_writes.append((cat_path, len(lines)))
+        if not lines.empty:
+            line_parts.append(lines)
+
+    combined = merge_line_rows(line_parts)
+    path = output_dir / f"line_source_{city}.csv"
+    combined.to_csv(path, index=False)
+    return path, len(combined), cat_writes
 
 
 def run(cfg_path: Path | None = None) -> None:
@@ -310,6 +365,7 @@ def run(cfg_path: Path | None = None) -> None:
     cfg = load_config(cfg_path or Path(__file__).resolve().parent / "config.yaml")
     input_dir = resolve_path(cfg["Input_folder"], root)
     output_dir = resolve_path(cfg["Output_folder"], root)
+    factors = load_factors(output_dir)
     sector_snaps = iter_sector_snaps(cfg["SNAP_TO_GNFR"])
     roads_cfg = cfg["Roads_lines"]
     roads_path = resolve_path(roads_cfg["path"], root)
@@ -331,18 +387,22 @@ def run(cfg_path: Path | None = None) -> None:
             continue
 
         if internal_snap == ROADS_SNAP:
-            point_df = reproject_xy(read_grid_csv(sector_dir / "point_emission_grid.csv"), src_crs, dst_epsg)
+            point_df = scale_emissions(
+                reproject_xy(read_grid_csv(sector_dir / "point_emission_grid.csv"), src_crs, dst_epsg),
+                gnfr_factors(factors, "F"),
+            )
             point_parts.append(to_point_rows(point_df, cfg, internal_snap))
             continue
 
-        area_df = reproject_xy(read_grid_csv(sector_dir / "area_emission_grid.csv"), src_crs, dst_epsg)
-        point_df = reproject_xy(read_grid_csv(sector_dir / "point_emission_grid.csv"), src_crs, dst_epsg)
+        sector_factors = gnfr_factors(factors, sector.split("_")[0])
+        area_df = scale_emissions(reproject_xy(read_grid_csv(sector_dir / "area_emission_grid.csv"), src_crs, dst_epsg), sector_factors)
+        point_df = scale_emissions(reproject_xy(read_grid_csv(sector_dir / "point_emission_grid.csv"), src_crs, dst_epsg), sector_factors)
         area_parts.append(to_area_rows(area_df, cfg, internal_snap, step))
         point_parts.append(to_point_rows(point_df, cfg, internal_snap))
 
     areas = clip_area_rows(merge_area_rows(area_parts), cfg)
     points = clip_point_rows(merge_point_rows(point_parts), cfg)
-    road_grids = load_road_cell_grids(input_dir / ROADS_SECTOR, cfg, src_crs, dst_epsg, step)
+    road_grids = load_road_cell_grids(input_dir / ROADS_SECTOR, cfg, factors, src_crs, dst_epsg, step)
     if road_grids is None:
         raise FileNotFoundError(f"missing {ROADS_SECTOR} area grid under {input_dir / ROADS_SECTOR}")
 
@@ -352,7 +412,7 @@ def run(cfg_path: Path | None = None) -> None:
 
     areas.to_csv(areas_path, index=False)
     points.to_csv(points_path, index=False)
-    line_writes = write_line_sources(
+    line_path, line_n, line_cat_writes = write_line_sources(
         road_grids,
         cfg=cfg,
         roads_path=roads_path,
@@ -363,7 +423,8 @@ def run(cfg_path: Path | None = None) -> None:
     )
 
     print(f"areas:  {len(areas)} rows -> {areas_path}")
-    for path, n in line_writes:
+    print(f"lines:  {line_n} rows -> {line_path}")
+    for path, n in line_cat_writes:
         print(f"lines:  {n} rows -> {path}")
     print(f"points: {len(points)} rows -> {points_path}")
 

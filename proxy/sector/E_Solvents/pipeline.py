@@ -184,7 +184,6 @@ def build(
         corine_l3_household = [int(x) for x in (corine_cfg.get("l3_codes_household") or [])]
         corine_l3_service = [int(x) for x in (corine_cfg.get("l3_codes_service") or [])]
         corine_l3_industrial = [int(x) for x in (corine_cfg.get("l3_codes_industrial") or [])]
-        corine_l3_transport = [int(x) for x in (corine_cfg.get("l3_codes_transport") or [])]
 
         corine_map_household, cor_tr, cor_crs, cell_id = load_corine(
             repo_root / str(corine_filepath).replace("\\", "/"),
@@ -203,13 +202,6 @@ def build(
         corine_map_industrial, _, _, _ = load_corine(
             repo_root / str(corine_filepath).replace("\\", "/"),
             corine_l3_industrial,
-            corine_band,
-            cams_cells_mask,
-            cams_grid,
-        )
-        corine_map_transport, _, _, _ = load_corine(
-            repo_root / str(corine_filepath).replace("\\", "/"),
-            corine_l3_transport,
             corine_band,
             cams_cells_mask,
             cams_grid,
@@ -280,7 +272,6 @@ def build(
             corine_map_household=corine_map_household,
             corine_map_service=corine_map_service,
             corine_map_industrial=corine_map_industrial,
-            corine_map_transport=corine_map_transport,
             population_z=population_z,
             weights_cfg=weights_cfg,
         )

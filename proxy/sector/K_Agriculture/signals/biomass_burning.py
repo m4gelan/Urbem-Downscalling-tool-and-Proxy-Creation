@@ -8,7 +8,11 @@ import numpy as np
 import pandas as pd
 
 from proxy.core import log
-from proxy.core.raster_helpers import buffer_binary_mask, points_in_mask, rasterize_points_max
+from proxy.core.raster_helpers import (
+    buffer_binary_mask,
+    points_in_mask,
+    rasterize_frp_buffered_circles,
+)
 from proxy.dataset_loaders.load_cams_cells_mask import pixels_inside_cams_cells
 from proxy.dataset_loaders.load_viirs import filter_viirs_active_fires, load_viirs_active_fires
 from proxy.sector.K_Agriculture.helper import (
@@ -42,6 +46,8 @@ def build_biomass_burning(
     corine_band = int(corine_cfg["band"])
     l3_codes = [int(x) for x in corine_cfg["biomass_burning_l3_codes"]]
     buffer_m = float(viirs_cfg["buffer_m"])
+    buf_min_m = float(viirs_cfg["frp_buffer_min_m"])
+    buf_max_m = float(viirs_cfg["frp_buffer_max_m"])
 
     crop = corine_cropland_mask_on_ref(
         repo_root,
@@ -77,7 +83,7 @@ def build_biomass_burning(
 
     inside = fires.loc[in_mask].copy()
     frp = inside["FRP"].to_numpy(dtype=np.float32)
-    frp_r = rasterize_points_max(
+    frp_r = rasterize_frp_buffered_circles(
         inside["LONGITUDE"].to_numpy(),
         inside["LATITUDE"].to_numpy(),
         frp,
@@ -85,6 +91,12 @@ def build_biomass_burning(
         width=ref.width,
         transform=ref.transform,
         raster_crs=ref.crs,
+        buffer_min_m=buf_min_m,
+        buffer_max_m=buf_max_m,
+    )
+    log.info(
+        f"VIIRS FRP circles {buf_min_m:.0f}–{buf_max_m:.0f} m: "
+        f"fire px={int((frp_r > 0).sum())} max FRP={float(frp_r.max()):.4g}"
     )
 
     cams_px = pixels_inside_cams_cells(

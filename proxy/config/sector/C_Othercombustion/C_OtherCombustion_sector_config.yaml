@@ -56,8 +56,6 @@ corine:
     - 112
   l3_code_121:
     - 121
-  l3_code_221:
-    - 221
 
 ghsl_smod:
   rural_codes: [11, 12, 13, 21, 22]
@@ -74,7 +72,7 @@ stock_support:
       weight_corine_111: 0.0
       weight_corine_112: 0.4
       weight_corine_121: 0.0
-      weight_corine_221: 0.0
+      weight_corine_122: 0.0
       weight_ghsl_smod: 0.6
     heating_stove:
       use_population: false
@@ -82,7 +80,7 @@ stock_support:
       weight_corine_111: 0.45
       weight_corine_112: 0.45
       weight_corine_121: 0.0
-      weight_corine_221: 0.1
+      weight_corine_122: 0.1
       weight_ghsl_smod: 0.1
     cooking_stove:
       use_population: true
@@ -90,7 +88,7 @@ stock_support:
       weight_corine_111: 0.0
       weight_corine_112: 0.0
       weight_corine_121: 0.0
-      weight_corine_221: 0.0
+      weight_corine_122: 0.0
       weight_ghsl_smod: 0.0
     boiler_aut:
       use_population: false
@@ -98,7 +96,7 @@ stock_support:
       weight_corine_111: 0.75
       weight_corine_112: 0.25
       weight_corine_121: 0.0
-      weight_corine_221: 0.0
+      weight_corine_122: 0.0
       weight_ghsl_smod: 0.0
     boiler_man:
       use_population: false
@@ -106,7 +104,7 @@ stock_support:
       weight_corine_111: 0.0
       weight_corine_112: 0.25
       weight_corine_121: 0.0
-      weight_corine_221: 0.0
+      weight_corine_122: 0.0
       weight_ghsl_smod: 0.75
   commercial:
     boiler:
@@ -115,7 +113,7 @@ stock_support:
       weight_corine_111: 0.2
       weight_corine_112: 0.2
       weight_corine_121: 0.8
-      weight_corine_221: 0.0
+      weight_corine_122: 0.0
       weight_ghsl_smod: 0.0
 
 load_support:

@@ -9,7 +9,7 @@ from pyproj import Transformer
 from rasterio import features as rio_features
 from rasterio.crs import CRS
 from rasterio.warp import reproject, Resampling
-from shapely.geometry import Point, mapping
+from shapely.geometry import Point
 
 
 def pixel_centre_axes(
@@ -147,6 +147,88 @@ def rasterize_points_max(
     ok = (rows >= 0) & (rows < h) & (cols >= 0) & (cols < w)
     if ok.any():
         np.maximum.at(out, (rows[ok], cols[ok]), vals[ok])
+    return out
+
+
+def rasterize_frp_buffered_circles(
+    lon: np.ndarray,
+    lat: np.ndarray,
+    frp: np.ndarray,
+    *,
+    height: int,
+    width: int,
+    transform: rasterio.Affine,
+    raster_crs: Any,
+    buffer_min_m: float,
+    buffer_max_m: float,
+) -> np.ndarray:
+    """Max FRP per snapped pixel, then burn small discs whose radius scales linearly with FRP.
+
+    Radius grows from ``buffer_min_m`` (lowest FRP) to ``buffer_max_m`` (highest FRP).
+    Discs are burned directly with array slicing (metric CRS assumed), so no per-point
+    geometry/rasterize allocation.
+    """
+    from rasterio.transform import rowcol
+
+    h, w = int(height), int(width)
+    out = np.zeros((h, w), dtype=np.float32)
+    if lon.size == 0:
+        return out
+
+    tr = Transformer.from_crs("EPSG:4326", raster_crs, always_xy=True)
+    xs, ys = tr.transform(lon, lat)
+    rows, cols = rowcol(transform, xs, ys)
+    rows = np.asarray(rows, dtype=np.int64)
+    cols = np.asarray(cols, dtype=np.int64)
+    vals = np.asarray(frp, dtype=np.float32)
+
+    ok = (rows >= 0) & (rows < h) & (cols >= 0) & (cols < w)
+    rows, cols, vals = rows[ok], cols[ok], vals[ok]
+    if rows.size == 0:
+        return out
+
+    # Max FRP per snapped pixel.
+    flat = rows * w + cols
+    order = np.argsort(flat, kind="stable")
+    flat, vals = flat[order], vals[order]
+    uniq, starts = np.unique(flat, return_index=True)
+    pix_max = np.maximum.reduceat(vals, starts)
+    urows = (uniq // w).astype(np.int64)
+    ucols = (uniq % w).astype(np.int64)
+
+    lo = float(pix_max.min())
+    hi = float(pix_max.max())
+    res = float(min(abs(transform.a), abs(transform.e)))
+    r_lo_px = float(buffer_min_m) / res
+    r_hi_px = float(buffer_max_m) / res
+
+    if hi > lo:
+        t = (pix_max - lo) / (hi - lo)
+    else:
+        t = np.full(pix_max.shape, 0.5, dtype=np.float32)
+    radii_px = np.maximum(1, np.round(r_lo_px + t * (r_hi_px - r_lo_px)).astype(np.int64))
+
+    # Cache disc footprints per integer radius (radii are small: buffer ~ a few pixels).
+    disc_cache: dict[int, np.ndarray] = {}
+
+    def disc(rad: int) -> np.ndarray:
+        d = disc_cache.get(rad)
+        if d is None:
+            yy, xx = np.ogrid[-rad : rad + 1, -rad : rad + 1]
+            d = (xx * xx + yy * yy) <= rad * rad
+            disc_cache[rad] = d
+        return d
+
+    for r0, c0, fv, rad in zip(urows, ucols, pix_max, radii_px):
+        rad = int(rad)
+        r_lo_i, r_hi_i = max(0, r0 - rad), min(h, r0 + rad + 1)
+        c_lo_i, c_hi_i = max(0, c0 - rad), min(w, c0 + rad + 1)
+        d = disc(rad)
+        dr0 = r_lo_i - (r0 - rad)
+        dc0 = c_lo_i - (c0 - rad)
+        d_sub = d[dr0 : dr0 + (r_hi_i - r_lo_i), dc0 : dc0 + (c_hi_i - c_lo_i)]
+        block = out[r_lo_i:r_hi_i, c_lo_i:c_hi_i]
+        np.maximum(block, np.where(d_sub, np.float32(fv), block), out=block)
     return out
 
 

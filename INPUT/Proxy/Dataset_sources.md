@@ -260,7 +260,6 @@ These datasets are reused across several sectors.
 **Dataset note:** the 2020 annual product is used; coordinates are point-based and should be rasterised with a small buffer.
 
 **Access conditions:** no account required.
-### Fugitive
 
 #### VIIRS Nightfire
 
