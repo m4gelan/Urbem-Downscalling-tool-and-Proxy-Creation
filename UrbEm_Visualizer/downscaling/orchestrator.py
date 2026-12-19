@@ -34,7 +34,7 @@ def output_dir_for_run(config_path: Path, config: dict) -> Path:
     run_name = out.get("run_name")
     if not run_name:
         run_name = config_path.stem
-    return project_root() / "Output" / "UrbEm" / str(run_name)
+    return project_root() / "Output" / "UrbEm_v2" / str(run_name)
 
 
 def collect_point_match_stats(config: dict, root: Path) -> dict[str, Any]:

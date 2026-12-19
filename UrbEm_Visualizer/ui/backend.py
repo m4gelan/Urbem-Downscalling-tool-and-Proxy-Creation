@@ -648,6 +648,9 @@ def api_viz_tiles(sector_id: str, z: int, x: int, y: int):
     pollutant = request.args.get("pollutant")
     if not pollutant:
         return jsonify({"error": "pollutant required"}), 400
+    scheme = request.args.get("scheme", "log")
+    if scheme not in ("log", "classed"):
+        return jsonify({"error": "scheme must be log or classed"}), 400
     sectors = request.args.get("sectors", "")
     active = [s.strip() for s in sectors.split(",") if s.strip() and s.strip() != "TOTAL"] or None
     scale = ctx.scale_for(sector_id, pollutant)
@@ -668,6 +671,7 @@ def api_viz_tiles(sector_id: str, z: int, x: int, y: int):
         x,
         y,
         threshold=thr,
+        scheme=scheme,
     )
     return Response(png, mimetype="image/png")
 
@@ -813,6 +817,9 @@ def api_viz_export_map():
     area_sectors = data.get("area_sectors") or ["TOTAL"]
     point_sectors = data.get("point_sectors") or []
     basemap_url = data.get("basemap_url")
+    scheme = data.get("scheme") or "log"
+    if scheme not in ("log", "classed"):
+        return jsonify({"error": "scheme must be log or classed"}), 400
     try:
         png = render_map_view_png(
             ctx,
@@ -827,6 +834,7 @@ def api_viz_export_map():
             list(area_sectors),
             list(point_sectors),
             basemap_url=basemap_url,
+            scheme=scheme,
         )
         return Response(png, mimetype="image/png")
     except Exception as e:
@@ -858,7 +866,7 @@ def api_session():
         "absent_sources": _session_absent(),
         "country": _SESSION.get("country"),
         "runs_dir": str(runs_dir().resolve()),
-        "outputs_dir": str((root / "Output" / "UrbEm").resolve()),
+        "outputs_dir": str((root / "Output" / "UrbEm_v2").resolve()),
         "pollutants_available": AVAILABLE_POLLUTANTS,
     }
     if _SESSION.get("config"):

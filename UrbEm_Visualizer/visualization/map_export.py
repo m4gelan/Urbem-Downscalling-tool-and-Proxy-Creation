@@ -11,11 +11,16 @@ from rasterio.crs import CRS
 from rasterio.transform import from_bounds
 from rasterio.warp import Resampling, reproject
 
-from UrbEm_Visualizer.visualization.emission_style import EPS, colormap_for
+from UrbEm_Visualizer.visualization.emission_style import (
+    CLASS_LABELS,
+    EPS,
+    class_colors_for,
+    colormap_for,
+)
 from UrbEm_Visualizer.visualization.geojson_layers import domain_bbox_geojson, points_geojson
 from UrbEm_Visualizer.visualization.load_run import RunContext
 from UrbEm_Visualizer.visualization.scale import _fmt_sci
-from UrbEm_Visualizer.visualization.tiles import _cmap_lut
+from UrbEm_Visualizer.visualization.tiles import _cmap_lut, class_index, class_rgb
 
 # Web Mercator constants
 _R = 6378137.0
@@ -110,6 +115,8 @@ def _emission_overlay(
     upper: float,
     threshold: float,
     cmap: np.ndarray,
+    scheme: str,
+    pollutant: str,
     z: int,
     left: int,
     top: int,
@@ -139,17 +146,21 @@ def _emission_overlay(
     rgba = np.zeros((h, w, 4), dtype=np.uint8)
     positive = dst > 0
     if np.any(positive):
-        logv = np.log10(np.maximum(dst, 0.0) + EPS)
-        denom = max(upper - lower, 1e-9)
-        norm = np.clip((logv - lower) / denom, 0.0, 1.0)
-        idx = np.clip((norm * 255).astype(np.int32), 0, 255)
-        rgba[..., :3] = cmap[idx][..., :3]
-
         alpha = np.zeros((h, w), dtype=np.float32)
         below = dst < threshold
-        alpha[below & positive] = 0.08
         visible = positive & ~below
-        alpha[visible] = np.clip(0.42 + norm[visible] * 0.48, 0.42, 0.9)
+        if scheme == "classed":
+            rgba[..., :3] = class_rgb(pollutant)[class_index(dst)]
+            alpha[below & positive] = 0.08
+            alpha[visible] = 0.85
+        else:
+            logv = np.log10(np.maximum(dst, 0.0) + EPS)
+            denom = max(upper - lower, 1e-9)
+            norm = np.clip((logv - lower) / denom, 0.0, 1.0)
+            idx = np.clip((norm * 255).astype(np.int32), 0, 255)
+            rgba[..., :3] = cmap[idx][..., :3]
+            alpha[below & positive] = 0.08
+            alpha[visible] = np.clip(0.42 + norm[visible] * 0.48, 0.42, 0.9)
         rgba[..., 3] = (alpha * 255).astype(np.uint8)
         rgba[~positive, 3] = 0
     return Image.fromarray(rgba, mode="RGBA")
@@ -192,6 +203,29 @@ def _draw_colorbar(
     lw = draw.textlength(lbl, font=f_small)
     tx = min(max(mx - lw / 2, x), x + w - lw)
     draw.text((tx, y - 24), lbl, font=f_small, fill=_ACCENT + (255,))
+
+
+def _draw_class_bar(
+    draw: ImageDraw.ImageDraw,
+    pollutant: str,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+) -> None:
+    colors = class_colors_for(pollutant)
+    f_lbl = _font(14)
+    seg = w / len(colors)
+    for i, c in enumerate(colors):
+        x0 = x + int(i * seg)
+        x1 = x + int((i + 1) * seg)
+        draw.rectangle([x0, y, x1, y + h], fill=_hex_rgb(c) + (255,), outline=(255, 255, 255, 60))
+        lbl = CLASS_LABELS[i]
+        lw = draw.textlength(lbl, font=f_lbl)
+        draw.text((x0 + (x1 - x0 - lw) / 2, y + h + 8), lbl, font=f_lbl, fill=_TEXT)
+    unit = "t/yr/cell"
+    uw = draw.textlength(unit, font=f_lbl)
+    draw.text((x + w - uw, y - 22), unit, font=f_lbl, fill=_TEXT_DIM)
 
 
 def _load_cams_geojson(ctx: RunContext) -> dict[str, Any]:
@@ -238,6 +272,7 @@ def render_map_view_png(
     area_sectors: list[str],
     point_sectors: list[str],
     basemap_url: str | None = None,
+    scheme: str = "log",
     **_kwargs: Any,
 ) -> bytes:
     if east <= west or north <= south:
@@ -271,7 +306,9 @@ def render_map_view_png(
     if basemap_url:
         _paste_basemap(base, basemap_url, z, left, top, w, h)
 
-    overlay = _emission_overlay(raster, lower, upper, float(threshold), cmap, z, left, top, w, h)
+    overlay = _emission_overlay(
+        raster, lower, upper, float(threshold), cmap, scheme, pollutant, z, left, top, w, h
+    )
     base.alpha_composite(overlay)
 
     def to_px(lon: float, lat: float) -> tuple[float, float]:
@@ -321,7 +358,10 @@ def render_map_view_png(
     bar_w = w - 2 * margin
     bar_h = 22
     bar_y = h + 36
-    _draw_colorbar(cb_draw, cmap, lower, upper, float(threshold), margin, bar_y, bar_w, bar_h)
+    if scheme == "classed":
+        _draw_class_bar(cb_draw, pollutant, margin, bar_y, bar_w, bar_h)
+    else:
+        _draw_colorbar(cb_draw, cmap, lower, upper, float(threshold), margin, bar_y, bar_w, bar_h)
 
     buf = BytesIO()
     out.convert("RGB").save(buf, format="PNG", optimize=True)

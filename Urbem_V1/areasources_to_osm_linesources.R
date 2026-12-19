@@ -56,9 +56,14 @@ area_to_osm_lines <- function(domain, area_emissions, osm_cache = NULL)
       print(paste("cached OSM roads:", osm_cache))
     }
   }
+  # GPKG often stores the active geom as "geom"; keep a stable name for later renames
+  st_geometry(osm) <- "geometry"
 
   ### transform back to UTM projection and crop it to the correct domain exten
   osm <- st_transform(osm, crs = crs(domain))
+  # one spatial index: each cell only clips the roads that touch it
+  osm <- osm[lengths(st_intersects(osm, st_as_sfc(st_bbox(domain_sf)))) > 0, ]
+  cell_roads <- st_intersects(domain_sf, osm)
   
   ### distribution of all emissions to selected road types including 
   ### (a) road elements lengths
@@ -76,8 +81,13 @@ area_to_osm_lines <- function(domain, area_emissions, osm_cache = NULL)
     #algorithm based on VEIN package's "emis_dist" function by S. Ibara
     #modified by M. Ramacher
     
-    ### gather all roads, which are in cell i from emissions raster
-    osm_cell <- st_intersection(osm,domain_sf$geometry[i])
+    ### gather roads that touch cell i (index built once above)
+    ids <- cell_roads[[i]]
+    if (length(ids) == 0) {
+      setTxtProgressBar(progress, i)
+      next
+    }
+    osm_cell <- st_intersection(osm[ids, ], domain_sf$geometry[i])
     
     ### what road types are in the gathered roads
     st <- unique(osm_cell$highway)
@@ -191,11 +201,10 @@ area_to_osm_lines <- function(domain, area_emissions, osm_cache = NULL)
       osm_cell_all <- rbind(osm_cell_m,osm_cell_t, osm_cell_p, osm_cell_s, osm_cell_te)
       head(osm_cell_all)
       
-      ### dismiss length of road types column
+      ### dismiss length of road types column (geometry is sticky in sf)
       osm_cell_all <- osm_cell_all[, c("NOx", "NMVOC", "CO", "SO2", "NH3", "PM25", "PM10", "highway")]
-      
-      ### give correct names
-      names(osm_cell_all) <- c("NOx", "NMVOC", "CO", "SO2", "NH3", "PM25", "PM10", "roadtype", "geometry")
+      names(osm_cell_all)[names(osm_cell_all) == "highway"] <- "roadtype"
+      st_geometry(osm_cell_all) <- "geometry"
       
       ### plot each iteration
       #plot(osm_cell_all["NOx"])

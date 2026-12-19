@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import rasterio
 from pyproj import Transformer
+from rasterio.crs import CRS
 from rasterio.enums import Resampling
 from rasterio.warp import reproject
 
@@ -66,15 +67,15 @@ def pixels_in_domain_bbox(
 ) -> np.ndarray:
     """True where pixel centre lies inside domain xmin/ymin/xmax/ymax (domain crs)."""
     px, py = pixel_centre_axes(transform, height, width)
+    yy, xx = np.meshgrid(py, px, indexing="ij")
     dcrs = str(domain["crs"])
-    if crs != dcrs:
+    if CRS.from_user_input(crs) != CRS.from_user_input(dcrs):
         tr = Transformer.from_crs(crs, dcrs, always_xy=True)
-        px, py = tr.transform(px, py)
+        xx, yy = tr.transform(xx, yy)
     xmin = float(domain["xmin"])
     ymin = float(domain["ymin"])
     xmax = float(domain["xmax"])
     ymax = float(domain["ymax"])
-    yy, xx = np.meshgrid(py, px, indexing="ij")
     return (xx >= xmin) & (xx <= xmax) & (yy >= ymin) & (yy <= ymax)
 
 

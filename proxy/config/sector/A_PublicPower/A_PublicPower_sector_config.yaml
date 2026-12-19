@@ -52,11 +52,9 @@ corine:
   l3_codes: [121]
   band: 1
 
-# S = w1*pop_z + w2*pop_z**(1 - delta*CORINE); CORINE mask is 0/1 eligibility.
-# multiband_raster_field: duplicate "S" or per-cell-normalised "W" into each pollutant band.
+# Primary S = w_clc * CLC 121. Empty CAMS cells fall back to population, then uniform.
 area_weights:
-  w1: 0.4
-  w2: 0.6
+  w_clc: 1.0
 
 area_weights_debug:
   viz_pollutants:

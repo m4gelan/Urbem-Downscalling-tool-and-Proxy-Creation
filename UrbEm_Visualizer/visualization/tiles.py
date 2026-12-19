@@ -9,7 +9,14 @@ from rasterio.crs import CRS
 from rasterio.transform import from_bounds
 from rasterio.warp import Resampling, reproject, transform_bounds
 
-from UrbEm_Visualizer.visualization.emission_style import EPS, colormap_for, threshold_for
+from UrbEm_Visualizer.visualization.emission_style import (
+    CLASS_EDGES_T,
+    EPS,
+    KG_PER_TONNE,
+    class_colors_for,
+    colormap_for,
+    threshold_for,
+)
 from UrbEm_Visualizer.visualization.raster_grid import AreaRaster
 
 TILE_SIZE = 256
@@ -24,6 +31,21 @@ def _cmap_lut(name: str) -> np.ndarray:
         cmap = cm.get_cmap(name)
         _CMAP_CACHE[name] = (cmap(np.linspace(0, 1, 256)) * 255).astype(np.uint8)
     return _CMAP_CACHE[name]
+
+
+def hex_rgb(h: str) -> tuple[int, int, int]:
+    h = h.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def class_index(values_kg: np.ndarray) -> np.ndarray:
+    """Class 0..6 for each cell, brackets applied on tonnes/yr/cell."""
+    tonnes = np.maximum(values_kg, 0.0) / KG_PER_TONNE
+    return np.searchsorted(np.asarray(CLASS_EDGES_T), tonnes, side="right")
+
+
+def class_rgb(pollutant: str) -> np.ndarray:
+    return np.array([hex_rgb(c) for c in class_colors_for(pollutant)], dtype=np.uint8)
 
 
 def _tile_bounds_wgs84(z: int, x: int, y: int) -> tuple[float, float, float, float]:
@@ -77,30 +99,33 @@ def render_emission_tile(
     x: int,
     y: int,
     threshold: float | None = None,
+    scheme: str = "log",
 ) -> bytes:
     raw = _sample_tile_values(raster, z, x, y)
     thr = float(threshold) if threshold is not None else threshold_for(pollutant)
-    cmap = _cmap_lut(colormap_for(pollutant))
 
     rgba = np.zeros((TILE_SIZE, TILE_SIZE, 4), dtype=np.uint8)
     positive = raw > 0
     if not np.any(positive):
         return _empty_png()
 
-    logv = np.log10(np.maximum(raw, 0.0) + EPS)
-    denom = max(upper_bound - lower_bound, 1e-9)
-    norm = np.clip((logv - lower_bound) / denom, 0.0, 1.0)
-
-    idx = (norm * 255).astype(np.int32)
-    idx = np.clip(idx, 0, 255)
-    colors = cmap[idx]
-
     alpha = np.zeros((TILE_SIZE, TILE_SIZE), dtype=np.float32)
     below_thr = raw < thr
-    alpha[below_thr & positive] = 0.08
     visible = positive & ~below_thr
-    # Per-sector layers are often skewed; avoid near-zero alpha for valid cells above threshold.
-    alpha[visible] = np.clip(0.42 + norm[visible] * 0.48, 0.42, 0.9)
+
+    if scheme == "classed":
+        colors = class_rgb(pollutant)[class_index(raw)]
+        alpha[below_thr & positive] = 0.08
+        alpha[visible] = 0.85
+    else:
+        cmap = _cmap_lut(colormap_for(pollutant))
+        logv = np.log10(np.maximum(raw, 0.0) + EPS)
+        denom = max(upper_bound - lower_bound, 1e-9)
+        norm = np.clip((logv - lower_bound) / denom, 0.0, 1.0)
+        colors = cmap[np.clip((norm * 255).astype(np.int32), 0, 255)]
+        alpha[below_thr & positive] = 0.08
+        # Per-sector layers are often skewed; avoid near-zero alpha for valid cells above threshold.
+        alpha[visible] = np.clip(0.42 + norm[visible] * 0.48, 0.42, 0.9)
 
     rgba[..., :3] = colors[..., :3]
     rgba[..., 3] = (alpha * 255).astype(np.uint8)

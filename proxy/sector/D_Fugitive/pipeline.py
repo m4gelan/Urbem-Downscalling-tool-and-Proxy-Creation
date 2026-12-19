@@ -372,11 +372,11 @@ def build(
                     raise ValueError(
                         f"alpha group {g!r} has no W raster; keys W_by_subgroup={sorted(W_by_subgroup)}"
                     )
-            W_per_group = [W_by_subgroup[g] for g in group_names]
+            S_per_group = [S_by_subgroup[g] for g in group_names]
 
             a_alpha = alpha_result.alpha.astype(np.float64)
             n_poll = a_alpha.shape[0]
-            n_g = len(W_per_group)
+            n_g = len(S_per_group)
             if a_alpha.shape[1] != n_g:
                 raise ValueError(f"alpha columns {a_alpha.shape[1]} != spatial groups {n_g}")
 
@@ -385,7 +385,12 @@ def build(
             W_poll_stack = np.zeros((n_poll, ch, cw), dtype=np.float32)
             for j in range(n_poll):
                 W_poll_stack[j] = fuse_alpha_weighted_W_planes(
-                    W_per_group, a_alpha[j], cell_id, cams_cells_mask,
+                    S_per_group,
+                    a_alpha[j],
+                    cell_id,
+                    cams_cells_mask,
+                    group_names=list(group_names),
+                    log_label=f"D_Fugitive {alpha_result.pollutant_labels[j]}",
                 )
 
             band_names = [cams_pollutant_var(x) for x in alpha_result.pollutant_labels]

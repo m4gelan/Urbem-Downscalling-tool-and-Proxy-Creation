@@ -36,7 +36,7 @@ library(reshape2) # data reshaping (dcast)
 # Helper scripts with reusable functions
 # • prepare_cams_*.R : reads + rasterizes CAMS v8.1 netCDF by sector
 setwd("C:/Users/leopi/PDM_local/")
-source("./UrbEm_V1/UrbEm_v1.0_Python_script/prepare_cams_v8.1_TNOftp_emissions.R")
+source("./UrbEm_V1/prepare_cams_v8.1_TNOftp_emissions.R")
 
 # Paths to inputs -------------------------------------------------------------
 # CAMS-REG-ANT v8.1 (TNO ftp) — all .nc files for the target year in one folder
@@ -46,18 +46,22 @@ emissions <- "C:/Users/leopi/PDM_local/INPUT/Emissions/"
 RIURBANS_emissions <- "C:/Users/leopi/PDM_local/INPUT/Proxy/Emissions_RI-URBANS_2018_main_v1_0.csv"
 
 # Output location & filename stem --------------------------------------------
-# site: "Milan" or "Cremona" (45 x 45 cells @ 1000 m — Comparison/Italy/domain.txt)
-site <- "Cremona"
+# site: "Rotterdam", "Amsterdam", or "London"
+site <- "London"
 
-if (site == "Milan") {
-  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/NEW_LOMBARDY"
-  outputstring <- "Lombardy_pointsources_CAMS-REG-AP_8.1"
-} else if (site == "Cremona") {
-  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/Cremona_Lombardy"
-  outputstring <- "Cremona_pointsources_CAMS-REG-AP_8.1"
+if (site == "Rotterdam") {
+  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/Rotterdam"
+  outputstring <- "Rotterdam_pointsources_CAMS-REG-AP_8.1"
+} else if (site == "Amsterdam") {
+  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/Amsterdam"
+  outputstring <- "Amsterdam_pointsources_CAMS-REG-AP_8.1"
+} else if (site == "London") {
+  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/London"
+  outputstring <- "London_pointsources_CAMS-REG-AP_8.1"
 } else {
   stop("Unknown site: ", site)
 }
+dir.create(output, recursive = TRUE, showWarnings = FALSE)
 
 # Domain definition (target raster grid) -------------------------------------
 # Hamburg, Germany (UTM zone 32N). Update for other cities as needed.
@@ -78,23 +82,31 @@ if (site == "Milan") {
 #                  ymx = 4405636, xmx = 498812,
 #                  crs = "+proj=utm +zone=34 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
 
-# Lombardy sub-domains (EPSG:32632) — cell corners = centre +/- 500 m
-if (site == "Milan") {
-  domain <- raster(nrow = 45, ncol = 45,
-                   ymn = 5013000, xmn = 493000,
-                   ymx = 5058000, xmx = 538000,
-                   crs = "+proj=utm +zone=32 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
-} else if (site == "Cremona") {
-  domain <- raster(nrow = 45, ncol = 45,
-                   ymn = 4976000, xmn = 557000,
-                   ymx = 5021000, xmx = 602000,
-                   crs = "+proj=utm +zone=32 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
+# NL domains (EPSG:32631) from YAML lon/lat — ~1000 m cells
+# Rotterdam: 3.915–4.625 E, 51.815–52.015 N (Rotterdam_1_2019.yaml)
+# Amsterdam: 4.685–5.125 E, 52.25–52.47 N (Amsterdam_1km_2019.yaml)
+if (site == "Rotterdam") {
+  domain <- raster(nrow = 23, ncol = 48,
+                   ymn = 5740858, xmn = 563073,
+                   ymx = 5763953, xmx = 611516,
+                   crs = "+proj=utm +zone=31 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
+} else if (site == "Amsterdam") {
+  domain <- raster(nrow = 25, ncol = 29,
+                   ymn = 5790182, xmn = 615027,
+                   ymx = 5815438, xmx = 644341,
+                   crs = "+proj=utm +zone=31 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
+} else if (site == "London") {
+  # United Kingdom_2019.yaml domain (EPSG:3035), ~1000 m cells
+  domain <- raster(nrow = 27, ncol = 31,
+                   ymn = 3189520.7086701654, xmn = 3606595.9163768347,
+                   ymx = 3216180.4774492565, xmx = 3637889.445714271,
+                   crs = "+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80 +units=m +no_defs")
 }
 # Fill the domain raster with 1s (handy carrier for extent/CRS)
 domain <- setValues(domain, rep(1, ncell(domain)))
 
 # Inventory year to process
-year <- 2021
+year <- 2019
 
 # GNFR sectors to include (CAMS v8.1) ----------------------------------------
 # Full list including road transport (F1–F4)

@@ -248,23 +248,23 @@ weights:
     w_clc_121: 0.05
     w_gem_coal : 0.35
   oil_upstream_and_transport:
-    w_osm_pipeline: 0.35
-    w_osm_port : 0.15
-    w_clc_121: 0.4
-    w_clc_123: 0.25
-    w_gem_oil : 0.3
+    w_osm_pipeline: 0.241379
+    w_osm_port: 0.103448
+    w_clc_121: 0.275862
+    w_clc_123: 0.172414
+    w_gem_oil: 0.206897
   storage_refining_distribution:
-    w_osm_refinery: 0.35
-    w_osm_tank : 0.25
-    w_osm_fuel : 0.1
-    w_clc_121: 0.05
-    w_pop : 0.15
+    w_osm_refinery: 0.388889
+    w_osm_tank: 0.277778
+    w_osm_fuel: 0.111111
+    w_clc_121: 0.055556
+    w_pop: 0.166666
   gas_flaring_and_residual_losses:
-    w_osm_flaring: 0.35
-    w_osm_power: 0.15
-    w_viirs : 0.45
-    w_clc_121: 0.1
-    w_clc_123: 0.05
+    w_osm_flaring: 0.318182
+    w_osm_power: 0.136364
+    w_viirs: 0.409091
+    w_clc_121: 0.090909
+    w_clc_123: 0.045454
 
 area_weights_debug:
   viz_pollutants:

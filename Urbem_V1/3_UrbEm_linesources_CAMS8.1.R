@@ -38,9 +38,9 @@ library(lwgeom)   # geometry helpers (start/end points, etc.)
 # • prepare_cams_*.R                 : reads + rasterizes CAMS v8.1 netCDF by sector
 
 setwd("C:/Users/leopi/PDM_local/")
-source("./Urbem_V1/UrbEm_v1.0_Python_script/areasources_to_osm_linesources.R")
-source("./Urbem_V1/UrbEm_v1.0_Python_script/proxy_preparation.R")
-source("./Urbem_V1/UrbEm_v1.0_Python_script/prepare_cams_v8.1_TNOftp_emissions.R")
+source("./Urbem_V1/areasources_to_osm_linesources.R")
+source("./Urbem_V1/proxy_preparation.R")
+source("./Urbem_V1/prepare_cams_v8.1_TNOftp_emissions.R")
 
 # Paths to inputs -------------------------------------------------------------
 # CAMS-REG-ANT v8.1 (TNO ftp) — all .nc files for the target year in one folder
@@ -51,41 +51,47 @@ population_proxy   <- "C:/Users/leopi/PDM_local/INPUT/Proxy/Population/GHS_POP_E
 ghsl_urbancentre   <- "C:/Users/leopi/PDM_local/INPUT/OLD/given_proxies/ghs_europe_iso3.tif"
 
 # Output location & filename stem --------------------------------------------
-# site: "Milan" or "Cremona" (45 x 45 cells @ 1000 m — Comparison/Italy/domain.txt)
-site <- "Cremona"
+# site: "Rotterdam", "Amsterdam", or "London"
+site <- "London"
 
-if (site == "Milan") {
-  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/NEW_LOMBARDY"
-  outputstring <- "Lombardy_linesources_v3_CAMS-REG-AP_v8.1_2021"
-} else if (site == "Cremona") {
-  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/Cremona_Lombardy"
-  outputstring <- "Cremona_linesources_v3_CAMS-REG-AP_v8.1_2021"
+if (site == "Rotterdam") {
+  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/Rotterdam"
+  outputstring <- "Rotterdam_linesources_v3_CAMS-REG-AP_v8.1_2019"
+} else if (site == "Amsterdam") {
+  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/Amsterdam"
+  outputstring <- "Amsterdam_linesources_v3_CAMS-REG-AP_v8.1_2019"
+} else if (site == "London") {
+  output       <- "C:/Users/leopi/PDM_local/OUTPUT/OLD/London"
+  outputstring <- "London_linesources_v3_CAMS-REG-AP_v8.1_2019"
 } else {
   stop("Unknown site: ", site)
 }
+dir.create(output, recursive = TRUE, showWarnings = FALSE)
 osm_cache    <- paste0(output, "/osm_roads_cache.gpkg")
 
 # Domain definition (target raster grid) -------------------------------------
-# Athens, Greece (UTM zone 34N). Update for other cities as needed.
-#domain <- raster(nrow = 45, ncol = 45,
-#                 ymn = 4191261, xmn = 716397,
-#                 ymx = 4236261, xmx = 761397,
-#                 crs = "+proj=utm +zone=34 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
-
-# Lombardy sub-domains (EPSG:32632) — cell corners = centre +/- 500 m
-if (site == "Milan") {
-  domain <- raster(nrow = 45, ncol = 45,
-                   ymn = 5013000, xmn = 493000,
-                   ymx = 5058000, xmx = 538000,
-                   crs = "+proj=utm +zone=32 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
-} else if (site == "Cremona") {
-  domain <- raster(nrow = 45, ncol = 45,
-                   ymn = 4976000, xmn = 557000,
-                   ymx = 5021000, xmx = 602000,
-                   crs = "+proj=utm +zone=32 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
+# NL domains (EPSG:32631) from YAML lon/lat — ~1000 m cells
+# Rotterdam: 3.915–4.625 E, 51.815–52.015 N (Rotterdam_1_2019.yaml)
+# Amsterdam: 4.685–5.125 E, 52.25–52.47 N (Amsterdam_1km_2019.yaml)
+if (site == "Rotterdam") {
+  domain <- raster(nrow = 23, ncol = 48,
+                   ymn = 5740858, xmn = 563073,
+                   ymx = 5763953, xmx = 611516,
+                   crs = "+proj=utm +zone=31 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
+} else if (site == "Amsterdam") {
+  domain <- raster(nrow = 25, ncol = 29,
+                   ymn = 5790182, xmn = 615027,
+                   ymx = 5815438, xmx = 644341,
+                   crs = "+proj=utm +zone=31 +ellps=WGS84 +datum=WGS84 +units=m +no_defs")
+} else if (site == "London") {
+  # United Kingdom_2019.yaml domain (EPSG:3035), ~1000 m cells
+  domain <- raster(nrow = 27, ncol = 31,
+                   ymn = 3189520.7086701654, xmn = 3606595.9163768347,
+                   ymx = 3216180.4774492565, xmx = 3637889.445714271,
+                   crs = "+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80 +units=m +no_defs")
 }
 # Inventory year to process
-year <- 2021
+year <- 2019
 
 # GNFR sectors to include (CAMS v8.1) ----------------------------------------
 # Traffic only: F1–F4 exhaust/non-exhaust and fuel splits

@@ -77,11 +77,11 @@ stock_support:
     heating_stove:
       use_population: false
       population_only: false
-      weight_corine_111: 0.45
-      weight_corine_112: 0.45
+      weight_corine_111: 0.409091
+      weight_corine_112: 0.409091
       weight_corine_121: 0.0
-      weight_corine_122: 0.1
-      weight_ghsl_smod: 0.1
+      weight_corine_122: 0.090909
+      weight_ghsl_smod: 0.090909
     cooking_stove:
       use_population: true
       population_only: true
@@ -110,9 +110,9 @@ stock_support:
     boiler:
       use_population: false
       population_only: false
-      weight_corine_111: 0.2
-      weight_corine_112: 0.2
-      weight_corine_121: 0.8
+      weight_corine_111: 0.166667
+      weight_corine_112: 0.166667
+      weight_corine_121: 0.666667
       weight_corine_122: 0.0
       weight_ghsl_smod: 0.0
 

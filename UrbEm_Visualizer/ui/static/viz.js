@@ -25,7 +25,25 @@ const UrbEmViz = (function () {
   const pointLayers = {};
   let layerState = {};
   let pollutant = "";
+  let scheme = "log";
   const userThresholds = {};
+
+  // Classed scheme: fixed brackets in t/yr/cell, last class open-ended.
+  const CLASS_LABELS = ["0-5", "5-10", "10-15", "15-20", "20-30", "30-50", "50+"];
+  const CLASS_COLORS = {
+    NOx: ["#fff3b0", "#fdbe6f", "#f4726b", "#ea77b5", "#9b4bb5", "#4a1361", "#000000"],
+    NMVOC: ["#f2f7b0", "#b8e08a", "#5cb85c", "#1f8a70", "#14615c", "#0b2f4a", "#000000"],
+    CO: ["#fff0d6", "#ffcf8f", "#ff9f40", "#e2711d", "#96451a", "#4d2411", "#000000"],
+    SO2: ["#fde0ef", "#f9a8d4", "#e23fa0", "#a4249c", "#6a1163", "#33063a", "#000000"],
+    NH3: ["#d9f5e6", "#8fdcc4", "#34a894", "#1c7466", "#0d4a47", "#062622", "#000000"],
+    PM10: ["#f0f0f0", "#d0d0d0", "#a8a8a8", "#7d7d7d", "#555555", "#2e2e2e", "#000000"],
+    PM25: ["#fde7ef", "#fbb4c4", "#f2658f", "#cd2a72", "#8c1a6b", "#4a0d47", "#000000"],
+  };
+
+  function classColors(pol) {
+    const key = ["PM2.5", "PM2_5", "pm2_5"].includes(pol) ? "PM25" : pol;
+    return CLASS_COLORS[key] || CLASS_COLORS.NOx;
+  }
 
   const CMAP_GRADIENT = {
     YlOrRd: "linear-gradient(to right, #ffffcc, #ffeda0, #fed976, #feb24c, #fd8d3c, #fc4e2a, #e31a1c, #800026)",
@@ -41,11 +59,19 @@ const UrbEmViz = (function () {
     return Object.keys(layerState).filter((id) => layerState[id].enabled);
   }
 
+  function totalOnlyActive() {
+    return !!layerState.TOTAL?.enabled &&
+      !Object.keys(layerState).some((id) => id !== "TOTAL" && layerState[id].enabled);
+  }
+
   function activeSectorsParam() {
     return activeSectorIds().join(",");
   }
 
   function activePointSectorsParam() {
+    if (totalOnlyActive()) {
+      return (meta.sectors || []).filter((s) => s.has_point).map((s) => s.id).join(",");
+    }
     return activeSectorIds().filter((id) => id !== "TOTAL").join(",");
   }
 
@@ -69,6 +95,7 @@ const UrbEmViz = (function () {
       area_sectors: areaSectorsForExport(),
       point_sectors: activePointSectorsParam().split(",").filter(Boolean),
       basemap_url: m?.url || null,
+      scheme,
       bounds: b ? { west: b.west, south: b.south, east: b.east, north: b.north } : null,
       width: Math.round(size.x),
       height: Math.round(size.y),
@@ -150,11 +177,35 @@ const UrbEmViz = (function () {
     return `${mant.toFixed(1)}×10^${exp}`;
   }
 
+  function setClassedLegend() {
+    const bar = document.getElementById("viz-legend");
+    bar.style.background = "none";
+    bar.innerHTML = classColors(pollutant)
+      .map((c) => `<span class="viz-legend-step" style="background:${c}"></span>`)
+      .join("");
+    const labels = document.getElementById("viz-legend-labels");
+    labels.classList.add("viz-legend-labels--steps");
+    labels.innerHTML = CLASS_LABELS.map(
+      (l) => `<span class="viz-legend-step-label">${l}</span>`
+    ).join("");
+    document.getElementById("viz-legend-marker").classList.add("hidden");
+    document.getElementById("viz-legend-threshold-label").classList.add("hidden");
+    document.getElementById("viz-legend-title").textContent = "Emission intensity (t/yr/cell)";
+  }
+
   function setLegend(scale) {
+    document.getElementById("viz-legend-title").textContent =
+      "Emission intensity (kg/yr/cell)";
+    if (scheme === "classed") {
+      setClassedLegend();
+      return;
+    }
     if (!scale || !scale.legend_ticks) return;
     const bar = document.getElementById("viz-legend");
+    bar.innerHTML = "";
     bar.style.background = CMAP_GRADIENT[scale.colormap] || CMAP_GRADIENT.YlOrRd;
     const labels = document.getElementById("viz-legend-labels");
+    labels.classList.remove("viz-legend-labels--steps");
     labels.innerHTML = "";
     const ticks = scale.legend_ticks || [];
     const mid = ticks.find((t) => t.role === "mid") || ticks[0];
@@ -185,7 +236,7 @@ const UrbEmViz = (function () {
   }
 
   function tileUrl(sectorId) {
-    const q = new URLSearchParams({ pollutant, threshold: String(thresholdValue()) });
+    const q = new URLSearchParams({ pollutant, threshold: String(thresholdValue()), scheme });
     if (sectorId === "TOTAL") {
       q.set("sectors", activeSectorIds().filter((id) => id !== "TOTAL").join(","));
     }
@@ -255,7 +306,8 @@ const UrbEmViz = (function () {
       map.removeLayer(matchLineLayer);
       matchLineLayer = null;
     }
-    const anyPointOn = Object.keys(layerState).some((id) => layerState[id].enabled && layerState[id].pointOn);
+    const anyPointOn = totalOnlyActive() ||
+      Object.keys(layerState).some((id) => layerState[id].enabled && layerState[id].pointOn);
     if (!anyPointOn) return;
     const q = new URLSearchParams({ pollutant, sectors: activePointSectorsParam() });
     const r = await fetch(`${API}/api/viz/match-lines?${q}`);
@@ -280,10 +332,13 @@ const UrbEmViz = (function () {
       map.removeLayer(pointLayers[k]);
       delete pointLayers[k];
     });
-    for (const sid of Object.keys(layerState)) {
+    const sectorIds = totalOnlyActive() ? ["TOTAL"] : Object.keys(layerState);
+    for (const sid of sectorIds) {
       const st = layerState[sid];
-      if (!st.enabled || !st.pointOn) continue;
-      const feats = gj.features.filter((f) => (f.properties.sectors || []).includes(sid));
+      if (!st.enabled || (sid !== "TOTAL" && !st.pointOn)) continue;
+      const feats = sid === "TOTAL"
+        ? gj.features
+        : gj.features.filter((f) => (f.properties.sectors || []).includes(sid));
       if (!feats.length) continue;
       pointLayers[sid] = L.geoJSON(
         { type: "FeatureCollection", features: feats },
@@ -667,12 +722,21 @@ const UrbEmViz = (function () {
     polSel.onchange = () => {
       pollutant = polSel.value;
       document.getElementById("viz-threshold").value = thresholdValue();
+      setLegend(currentScale());
       redrawAreaLayers();
       refreshPoints();
       refreshViewportCard();
     };
     document.getElementById("viz-threshold").value = thresholdValue();
     document.getElementById("btn-threshold-apply").onclick = applyThreshold;
+
+    const schemeSel = document.getElementById("viz-scheme");
+    schemeSel.value = scheme;
+    schemeSel.onchange = () => {
+      scheme = schemeSel.value;
+      setLegend(currentScale());
+      redrawAreaLayers();
+    };
 
     if (map) {
       map.remove();

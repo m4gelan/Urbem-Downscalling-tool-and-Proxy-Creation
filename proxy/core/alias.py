@@ -32,6 +32,7 @@ _COUNTRY_ROWS: tuple[dict[str, str], ...] = (
     {"full_name": "Switzerland", "ISO3": "CHE", "Abbreviation": "CH", "other": "CH"},
     {"full_name": "Spain", "ISO3": "ESP", "Abbreviation": "ES", "other": "ES"},
     {"full_name": "Sweden", "ISO3": "SWE", "Abbreviation": "SE", "other": "SE"},
+    {"full_name": "United Kingdom", "ISO3": "GBR", "Abbreviation": "GB", "other": "UK"},
 )
 
 # Each entry: CAMS / sector config spelling, NetCDF variable name (``small_cap``), reported-emissions
@@ -131,7 +132,7 @@ def iso3_from_workbook_country_token(tok: str) -> str:
     if t in ("EU27", "EU11"):
         return t
     for row in _COUNTRY_ROWS:
-        if row["Abbreviation"].upper() == t:
+        if row["Abbreviation"].upper() == t or row["other"].upper() == t:
             return str(row["ISO3"]).strip().upper()
     raise ValueError(
         f"Unknown workbook COUNTRY {tok!r}; expected member-state Abbreviation (e.g. GR) or EU27/EU11"

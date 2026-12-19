@@ -13,14 +13,14 @@ import yaml
 
 # Top of file — user edits here only
 
-SECTORS = ["waste", "solvents", "offroad", 'shipping', "industry", "fugitive", "aviation", "agricultural"]
-SECTORS_ENABLED = ["Agricultural"]  #[s for s in SECTORS if s != "waste"]
-COUNTRY = "Greece"  # maps to NUTS CNTR_CODE 
+SECTORS = ["waste", "solvents", "offroad", "shipping", "industry", "fugitive", "aviation", "agricultural"]
+SECTORS_ENABLED = list(SECTORS)
+COUNTRY = "United Kingdom"  # maps to NUTS CNTR_CODE
 OUTPUT_DIR = f"INPUT/Proxy/OSM/{COUNTRY}"  # GeoPackage output folder (repo-relative or absolute)
 LOG_LEVEL = "DEBUG"  # DEBUG | INFO | WARNING | ERROR
 NO_BBOX_EXTRACT = False
 MAINLAND_BBOX_EXTRACT = True  # FR/ES: NUTS2 mainland bbox when cutting from europe-latest
-COUNTRY_PBF = None # e.g. INPUT/Preprocess/OSM/_source/france-latest.osm.pbf
+COUNTRY_PBF = None  # e.g. INPUT/Preprocess/OSM/_source/great-britain-latest.osm.pbf
 TEMP_DIR = None  # e.g. G:/osm_temp — temp PBFs (needs ~15–25 GiB free for FR from europe)
 ALLOW_LARGE_PBF_WITHOUT_OSMIUM = False
 OSMIUM_EXE = None  # None → shutil.which("osmium")
@@ -55,6 +55,7 @@ COUNTRY_TO_CNTR: dict[str, str] = {
     "Spain": "ES",
     "Sweden": "SE",
     "Switzerland": "CH",
+    "United Kingdom": "UK",
 }
 
 

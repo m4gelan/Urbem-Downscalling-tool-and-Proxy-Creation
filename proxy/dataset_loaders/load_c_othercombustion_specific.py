@@ -149,7 +149,7 @@ def _load_gains_table_rows(path: Path, year: int) -> list[tuple[str, str, float]
 
 
 def gains_dom_share_path(gains_folder: Path, country_profile: dict[str, str]) -> Path:
-    tag = country_profile["full_name"]
+    tag = str(country_profile["full_name"]).replace(" ", "_")
     path = gains_folder / f"dom_share_ENE_{tag}.csv"
     if not path.is_file():
         raise FileNotFoundError(f"GAINS domestic share file not found: {path}")

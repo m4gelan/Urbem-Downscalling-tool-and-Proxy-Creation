@@ -43,16 +43,13 @@ def _osm_term(
 
 
 def combined_S_publicpower(
-    pop_z: np.ndarray,
     corine_value_01: np.ndarray,
     *,
-    w1: float,
-    w2: float
+    w_clc: float,
 ) -> np.ndarray:
-    # S_pp = w1 * S_pop + w2 * S_u121 * S_pop, where S_u121 == corine_value_01, S_pop == pop_z
-    p = np.maximum(pop_z.astype(np.float32, copy=False), 0.0)
+    """Primary GNFR A surface: CLC 121 industrial/commercial units. Population is fallback only."""
     c = np.clip(corine_value_01.astype(np.float32, copy=False), 0.0, 1.0)
-    return (w1 * p + w2 * c * p).astype(np.float32, copy=False)
+    return (float(w_clc) * c).astype(np.float32, copy=False)
 
 
 def combined_S_shipping(
@@ -443,39 +440,125 @@ def combined_S_industry_group(
 _CHUNK_PIXELS = 4_000_000
 
 
+def _clean_surface(S: np.ndarray) -> np.ndarray:
+    return np.nan_to_num(np.asarray(S, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+
+
+def _cell_sums_counts(
+    flat_s: np.ndarray,
+    flat_id: np.ndarray,
+    max_k: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    sums = np.zeros(max_k + 1, dtype=np.float64)
+    counts = np.zeros(max_k + 1, dtype=np.int64)
+    n = flat_s.size
+    for start in range(0, n, _CHUNK_PIXELS):
+        end = min(start + _CHUNK_PIXELS, n)
+        fid = flat_id[start:end]
+        w = flat_s[start:end]
+        valid = fid >= 0
+        w0 = np.where(valid, np.maximum(w, np.float32(0.0)), np.float32(0.0))
+        idx = np.maximum(fid, 0)
+        np.add.at(sums, idx, w0)
+        np.add.at(counts, idx, valid.astype(np.int64))
+    return sums, counts
+
+
+def _cell_mass(cams_cells: dict[int, dict[str, Any]], cid: int) -> float:
+    cell = cams_cells.get(int(cid)) or {}
+    pols = cell.get("pollutants_within_cell") or {}
+    return float(sum(float(v) for v in pols.values()))
+
+
+def normalize_S_countrywide(S: np.ndarray, cell_id: np.ndarray) -> np.ndarray:
+    """``W_j = S_j / sum_m S_m`` over pixels with ``cell_id >= 0``. Empty country → zeros."""
+    s = _clean_surface(S)
+    valid = np.asarray(cell_id) >= 0
+    total = float(np.maximum(s[valid], 0.0).sum()) if valid.any() else 0.0
+    out = np.zeros(s.shape, dtype=np.float32)
+    if total > 0.0:
+        out[valid] = (np.maximum(s[valid], 0.0) / total).astype(np.float32)
+    return out
+
+
 def normalize_W_per_cams_cell(
     S: np.ndarray,
     cell_id: np.ndarray,
     cams_cells: dict[int, dict[str, Any]],
     *,
     uniform_if_empty: bool = True,
+    tier1_fallbacks: list[np.ndarray] | None = None,
+    fallback_labels: list[str] | None = None,
+    log_label: str | None = None,
 ) -> np.ndarray:
     """
     ``W_j = S_j / sum_{k in C} S_k`` for pixels ``j`` in the same CAMS cell ``C``.
-    If ``sum_{k in C} S_k == 0`` but the cell has valid pixels and ``uniform_if_empty``,
-    ``W_j = 1 / |C|``. Otherwise those pixels stay ``0``.
+    Empty cells try ``tier1_fallbacks`` in order, then uniform ``1 / |C|``.
     Pixels with ``cell_id < 0`` get ``0``.
     """
     if not cams_cells:
         return np.zeros(S.shape, dtype=np.float32)
 
-    flat_s = np.nan_to_num(np.asarray(S, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0).ravel()
+    src = _clean_surface(S)
     flat_id = np.asarray(cell_id, dtype=np.int32).ravel()
     max_k = int(max(cams_cells))
-    sums = np.zeros(max_k + 1, dtype=np.float64)
-    counts = np.zeros(max_k + 1, dtype=np.int64)
-    n = flat_s.size
+    n = src.size
+    sums, counts = _cell_sums_counts(np.maximum(src, 0.0).ravel(), flat_id, max_k)
 
-    for start in range(0, n, _CHUNK_PIXELS):
-        end = min(start + _CHUNK_PIXELS, n)
-        fid = flat_id[start:end]
-        w = flat_s[start:end]
-        valid = fid >= 0
-        w0 = np.where(valid, w, np.float32(0.0))
-        idx = np.maximum(fid, 0)
-        np.add.at(sums, idx, w0)
-        np.add.at(counts, idx, valid.astype(np.int64))
+    use = np.maximum(src, 0.0)
+    unresolved = np.zeros(max_k + 1, dtype=bool)
+    for cid in cams_cells:
+        k = int(cid)
+        if counts[k] > 0 and sums[k] <= 0.0:
+            unresolved[k] = True
 
+    tier_of = np.full(max_k + 1, -1, dtype=np.int8)
+    for cid in cams_cells:
+        k = int(cid)
+        if counts[k] > 0 and sums[k] > 0.0:
+            tier_of[k] = 0
+
+    labels = list(fallback_labels or [])
+    fallbacks = list(tier1_fallbacks or [])
+    for fi, fb in enumerate(fallbacks):
+        if not unresolved.any():
+            break
+        fb_flat = np.maximum(_clean_surface(fb), 0.0)
+        fb_sums, _ = _cell_sums_counts(fb_flat.ravel(), flat_id, max_k)
+        take_cell = unresolved & (fb_sums > 0.0)
+        if take_cell.any():
+            take_pix = take_cell[np.maximum(flat_id, 0)] & (flat_id >= 0)
+            use.ravel()[take_pix] = fb_flat.ravel()[take_pix]
+            unresolved[take_cell] = False
+            tier_of[take_cell] = np.int8(fi + 1)
+            sums[take_cell] = fb_sums[take_cell]
+
+    if log_label:
+        n_cells = 0
+        mass_tot = 0.0
+        buckets: dict[int, list[float]] = {}
+        for cid in cams_cells:
+            k = int(cid)
+            if counts[k] <= 0:
+                continue
+            n_cells += 1
+            m = _cell_mass(cams_cells, k)
+            mass_tot += m
+            t = int(tier_of[k]) if not unresolved[k] else (len(fallbacks) + 1)
+            buckets.setdefault(t, [0.0, 0.0])
+            buckets[t][0] += 1.0
+            buckets[t][1] += m
+        parts = []
+        names = ["primary"] + (labels if labels else [f"tier1_{i}" for i in range(len(fallbacks))]) + ["uniform"]
+        for t, name in enumerate(names):
+            nc, ms = buckets.get(t, [0.0, 0.0])
+            pct_c = (100.0 * nc / n_cells) if n_cells else 0.0
+            pct_m = (100.0 * ms / mass_tot) if mass_tot > 0.0 else 0.0
+            parts.append(f"{name}={int(nc)} cells ({pct_c:.1f}%), mass {pct_m:.1f}%")
+        log.info(f"{log_label} fallback: " + "; ".join(parts))
+
+    flat_s = use.ravel()
+    sums, counts = _cell_sums_counts(flat_s, flat_id, max_k)
     out_flat = np.zeros(n, dtype=np.float32)
     for start in range(0, n, _CHUNK_PIXELS):
         end = min(start + _CHUNK_PIXELS, n)
@@ -495,24 +578,71 @@ def normalize_W_per_cams_cell(
 
 
 def fuse_alpha_weighted_W_planes(
-    W_planes: list[np.ndarray],
+    S_planes: list[np.ndarray],
     alpha_row: np.ndarray,
     cell_id: np.ndarray,
     cams_cells: dict[int, dict[str, Any]],
+    *,
+    group_names: list[str] | None = None,
+    tier1_fallbacks: list[np.ndarray] | None = None,
+    fallback_labels: list[str] | None = None,
+    log_label: str | None = None,
 ) -> np.ndarray:
-    """``sum_i alpha[i] * W_planes[i]`` then per-CAMS-cell normalization (export sums to 1 per cell)."""
-    if not W_planes:
-        raise ValueError("W_planes must be non-empty")
-    alphas = np.asarray(alpha_row, dtype=np.float32).ravel()
-    if alphas.shape[0] != len(W_planes):
-        raise ValueError(f"alpha length {alphas.shape[0]} != {len(W_planes)} weight planes")
-    w0 = np.asarray(W_planes[0], dtype=np.float32)
-    acc = np.empty_like(w0)
-    scratch = np.empty_like(w0)
-    np.multiply(w0, float(alphas[0]), out=acc)
-    for a, w in zip(alphas[1:], W_planes[1:]):
+    """
+    Country-normalize each group surface, blend with ``alpha``, then normalize once per CAMS cell.
+    Groups with country sum 0 are dropped and ``alpha`` is renormalized.
+    """
+    if not S_planes:
+        raise ValueError("S_planes must be non-empty")
+    alphas = np.asarray(alpha_row, dtype=np.float64).ravel()
+    if alphas.shape[0] != len(S_planes):
+        raise ValueError(f"alpha length {alphas.shape[0]} != {len(S_planes)} weight planes")
+
+    active_w: list[np.ndarray] = []
+    active_a: list[float] = []
+    names = list(group_names) if group_names else [str(i) for i in range(len(S_planes))]
+    for i, (a, S) in enumerate(zip(alphas, S_planes)):
+        Wn = normalize_S_countrywide(S, cell_id)
+        if float(Wn.sum()) <= 0.0:
+            log.warning(f"group {names[i]!r} has country sum 0; excluded from alpha blend")
+            continue
         if float(a) == 0.0:
             continue
-        np.multiply(np.asarray(w, dtype=np.float32), float(a), out=scratch)
-        np.add(acc, scratch, out=acc)
-    return normalize_W_per_cams_cell(acc, cell_id, cams_cells)
+        active_w.append(Wn)
+        active_a.append(float(a))
+
+    if not active_w:
+        zeros = np.zeros(np.asarray(S_planes[0]).shape, dtype=np.float32)
+        return normalize_W_per_cams_cell(
+            zeros,
+            cell_id,
+            cams_cells,
+            tier1_fallbacks=tier1_fallbacks,
+            fallback_labels=fallback_labels,
+            log_label=log_label,
+        )
+
+    a_sum = float(sum(active_a))
+    if a_sum <= 0.0:
+        zeros = np.zeros(np.asarray(S_planes[0]).shape, dtype=np.float32)
+        return normalize_W_per_cams_cell(
+            zeros,
+            cell_id,
+            cams_cells,
+            tier1_fallbacks=tier1_fallbacks,
+            fallback_labels=fallback_labels,
+            log_label=log_label,
+        )
+    active_a = [a / a_sum for a in active_a]
+
+    acc = np.zeros(active_w[0].shape, dtype=np.float32)
+    for a, w in zip(active_a, active_w):
+        acc += np.float32(a) * w
+    return normalize_W_per_cams_cell(
+        acc,
+        cell_id,
+        cams_cells,
+        tier1_fallbacks=tier1_fallbacks,
+        fallback_labels=fallback_labels,
+        log_label=log_label,
+    )

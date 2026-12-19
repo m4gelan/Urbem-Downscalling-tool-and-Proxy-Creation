@@ -13,7 +13,7 @@ from proxy.dataset_loaders.load_cams_points import load_cams_points
 from proxy.dataset_loaders.load_eprtr_points import load_eprtr_points_energy
 from proxy.dataset_loaders.load_jrc_point import load_jrc_points
 from proxy.core.raster_helpers import warp_raster_to_grid
-from proxy.core.cams_sector_config import load_sector_cells_mask
+from proxy.core.cams_sector_config import cams_area_emissions, load_sector_cells_mask
 from proxy.dataset_loaders.load_cams_cells_mask import pixels_inside_cams_cells
 from proxy.dataset_loaders.load_corine import load_corine
 from proxy.dataset_loaders.load_population import load_population
@@ -215,15 +215,23 @@ def build(
             rescale_to_01=True,
         )
 
+        year = int(cams_area_emissions(cfg)["year"])
         aw = cfg.get("area_weights") or {}
-        w1 = float(aw.get("w1"))
-        w2 = float(aw.get("w2"))
+        w_clc = float(aw.get("w_clc"))
 
         # 3 Combined score S and per-CAMS-cell weights W (cell_id from CORINE loader)
         corine_01 = corine_map.astype(np.float64)
         log.info(f"Raster ready, computing area weights...")
-        S = combined_S_publicpower(population_z, corine_01, w1=w1, w2=w2)
-        W = normalize_W_per_cams_cell(S, cell_id, cams_cells_mask)
+        S = combined_S_publicpower(corine_01, w_clc=w_clc)
+        pop_fb = np.maximum(np.nan_to_num(population_map, nan=0.0), 0.0)
+        W = normalize_W_per_cams_cell(
+            S,
+            cell_id,
+            cams_cells_mask,
+            tier1_fallbacks=[pop_fb],
+            fallback_labels=["population"],
+            log_label="A_PublicPower",
+        )
 
         country_tag = country_profile["full_name"].replace(" ", "_")
         band_vals = W

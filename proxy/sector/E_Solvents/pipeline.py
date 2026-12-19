@@ -332,17 +332,15 @@ def build(
                 f"W_sum={float(np.sum(W_s)):.6g}"
             )
             del S_s
-        S_by_subsector.clear()
-        del S_by_subsector
         gc.collect()
 
         country_tag = country_profile["full_name"].replace(" ", "_")
 
-        W_per_group = [W_by_subsector[g] for g in group_names]
+        S_per_group = [S_by_subsector[g] for g in group_names]
 
         a_alpha = alpha_result.alpha.astype(np.float32)
         n_poll = int(a_alpha.shape[0])
-        n_g = len(W_per_group)
+        n_g = len(S_per_group)
         if a_alpha.shape[1] != n_g:
             raise ValueError(f"alpha columns {a_alpha.shape[1]} != subsector groups {n_g}")
 
@@ -352,16 +350,22 @@ def build(
         W_poll_stack = np.zeros((n_poll, ch, cw), dtype=np.float32)
         for j in range(n_poll):
             W_c = fuse_alpha_weighted_W_planes(
-                W_per_group, a_alpha[j], cell_id, cams_cells_mask,
+                S_per_group,
+                a_alpha[j],
+                cell_id,
+                cams_cells_mask,
+                group_names=list(group_names),
+                log_label=f"E_Solvents {alpha_result.pollutant_labels[j]}",
             )
             W_poll_stack[j] = W_c
             write_area_weight_plane(dst, j + 1, band_names[j], W_c)
 
         dst.close()
         w_poll = w_pollutant_for_viz(cfg, W_poll_stack, alpha_result.pollutant_labels) if make_viz else {}
-        del W_per_group
+        del S_per_group
         if not make_viz:
             del W_by_subsector
+            del S_by_subsector
         gc.collect()
         log.info(f"E_Solvents alpha-fused area weights GeoTIFF: {out_w_tif}")
 

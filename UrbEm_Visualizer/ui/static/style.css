@@ -1038,6 +1038,31 @@ body.viz-mode .main {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
+.viz-legend-step {
+  display: block;
+  flex: 1;
+  height: 100%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.viz-legend-bar:has(.viz-legend-step) {
+  display: flex;
+  overflow: hidden;
+}
+
+.viz-legend-labels--steps {
+  display: flex;
+}
+
+.viz-legend-step-label {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
 .viz-legend-marker {
   position: absolute;
   top: -4px;

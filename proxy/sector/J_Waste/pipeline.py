@@ -423,17 +423,22 @@ def build(
 
             a_alpha = alpha_result.alpha.astype(np.float64)
             n_poll = a_alpha.shape[0]
-            W_by_branch = {
-                "solid_waste": W_solid_waste,
-                "wastewater": W_wastewater,
-                "residual": W_residual,
+            S_by_branch = {
+                "solid_waste": S_solid_waste,
+                "wastewater": S_wastewater,
+                "residual": S_residual,
             }
-            W_per_group = [W_by_branch[g] for g in alpha_result.group_names]
+            S_per_group = [S_by_branch[g] for g in alpha_result.group_names]
             country_tag = country_profile["full_name"].replace(" ", "_")
             W_poll_stack = np.zeros((n_poll, ch, cw), dtype=np.float32)
             for j in range(n_poll):
                 W_poll_stack[j] = fuse_alpha_weighted_W_planes(
-                    W_per_group, a_alpha[j], cell_id, cams_cells_mask,
+                    S_per_group,
+                    a_alpha[j],
+                    cell_id,
+                    cams_cells_mask,
+                    group_names=list(alpha_result.group_names),
+                    log_label=f"J_Waste {alpha_result.pollutant_labels[j]}",
                 )
 
             band_names = [cams_pollutant_var(x) for x in alpha_result.pollutant_labels]

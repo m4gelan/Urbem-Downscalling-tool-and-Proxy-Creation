@@ -105,6 +105,11 @@ COL_UNMATCHED = "#e34a33"   # red
 COL_LINK      = "#2ca25f"
 COL_BBOX      = "#1f77b4"
 
+# Sector bar segments (must stay visually distinct — not position-based)
+COL_BAR_RI        = "#6a1b9a"  # RI-URBANS purple
+COL_BAR_FALLBACK  = "#e67e22"  # fallback amber
+COL_BAR_UNMATCHED = "#d8dce2"
+
 
 # ---------------------------------------------------------------------------
 # IO
@@ -130,6 +135,14 @@ def _matches_path(proxy_root: Path, sector_id: str, country: str, year: int) -> 
 
 def _match_dataset_key(row: dict[str, Any]) -> str:
     return str(row.get("dataset_key") or row.get("match_source") or "")
+
+
+def _is_riurbans(dataset_key: str, facility_id: Any = None) -> bool:
+    key = (dataset_key or "").strip().lower()
+    if key == "riurbans":
+        return True
+    fid = str(facility_id or "")
+    return fid.startswith("ri_")
 
 
 def _sidecar_facility_links(row: dict[str, Any]) -> list[dict[str, Any]]:
@@ -501,13 +514,12 @@ def _write_png(
     for sector_id in sorted(by_sector.keys()):
         recs = by_sector[sector_id]
         t = len(recs)
-        primary_key = "riurbans"
         n_primary = sum(
-            1 for r in recs if r["matched"] and r["dataset_key"] == primary_key
+            1 for r in recs if r["matched"] and _is_riurbans(r["dataset_key"])
         )
         n_fallback = sum(
             1 for r in recs
-            if r["matched"] and r["dataset_key"] != primary_key
+            if r["matched"] and not _is_riurbans(r["dataset_key"])
         )
         n_matched_sector = n_primary + n_fallback
         n_unmatched_sector = t - n_matched_sector
@@ -527,8 +539,9 @@ def _write_png(
         )
         ax_side.text(
             0.10, y_cursor - 0.030,
-            f"{n_matched_sector}/{t} matched · {rate:.0f}%",
-            fontsize=7.2, color="#555", va="top",
+            f"{n_matched_sector}/{t} · {rate:.0f}%  "
+            f"(RI {n_primary} · FB {n_fallback})",
+            fontsize=6.8, color="#555", va="top",
         )
 
         bar_x0, bar_x1 = 0.55, 0.97
@@ -540,39 +553,46 @@ def _write_png(
             facecolor="#eaecef", edgecolor="none",
             transform=ax_side.transAxes,
         ))
+        # Fixed left-to-right order; zero-width segments omitted but colors
+        # are keyed by category (see swatch legend), not by position alone.
         x_off = bar_x0
-        if n_primary:
-            w_p = bar_w * (n_primary / t)
+        for n_seg, seg_color in (
+            (n_primary, COL_BAR_RI),
+            (n_fallback, COL_BAR_FALLBACK),
+            (n_unmatched_sector, COL_BAR_UNMATCHED),
+        ):
+            if not n_seg:
+                continue
+            w_seg = bar_w * (n_seg / t)
             ax_side.add_patch(Rectangle(
-                (x_off, bar_y), w_p, bar_h,
-                facecolor=DATASET_COLOR.get(primary_key, color), edgecolor="none",
+                (x_off, bar_y), w_seg, bar_h,
+                facecolor=seg_color, edgecolor="none",
                 transform=ax_side.transAxes,
             ))
-            x_off += w_p
-        if n_fallback:
-            w_f = bar_w * (n_fallback / t)
-            ax_side.add_patch(Rectangle(
-                (x_off, bar_y), w_f, bar_h,
-                facecolor="#546e7a", edgecolor="none",
-                transform=ax_side.transAxes,
-            ))
-            x_off += w_f
-        if n_unmatched_sector:
-            w_u = bar_w * (n_unmatched_sector / t)
-            ax_side.add_patch(Rectangle(
-                (x_off, bar_y), w_u, bar_h,
-                facecolor="#d8dce2", edgecolor="none",
-                transform=ax_side.transAxes,
-            ))
+            x_off += w_seg
 
         y_cursor -= 0.075
 
-    ax_side.text(
-        0.55, y_cursor + 0.01,
-        "Bar: RI-URBANS | fallback | unmatched",
-        fontsize=6.2, color="#777", va="bottom",
-    )
-    y_cursor -= 0.02
+    # Color-swatch legend (avoids mistaking fallback-for-RI when RI=0)
+    leg_y = y_cursor + 0.012
+    leg_x = 0.55
+    for lab, col in (
+        ("RI-URBANS", COL_BAR_RI),
+        ("fallback", COL_BAR_FALLBACK),
+        ("unmatched", COL_BAR_UNMATCHED),
+    ):
+        ax_side.add_patch(Rectangle(
+            (leg_x, leg_y), 0.035, 0.012,
+            facecolor=col, edgecolor="#999", linewidth=0.4,
+            transform=ax_side.transAxes,
+        ))
+        ax_side.text(
+            leg_x + 0.042, leg_y + 0.006, lab,
+            fontsize=5.8, color="#555", va="center",
+            transform=ax_side.transAxes,
+        )
+        leg_x += 0.145
+    y_cursor -= 0.035
     ax_side.text(
         0.0, y_cursor, "Datasets matched",
         fontsize=10, fontweight="bold", va="top",

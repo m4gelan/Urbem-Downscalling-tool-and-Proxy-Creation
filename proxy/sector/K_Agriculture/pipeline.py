@@ -278,11 +278,16 @@ def build(
 
     a_alpha = alpha_result.alpha.astype(np.float32)
     n_poll = a_alpha.shape[0]
-    W_per_group = [W_by_group[gname] for gname in group_names]
+    S_per_group = [S_by_group[gname] for gname in group_names]
     W_poll_stack = np.zeros((n_poll, h, w), dtype=np.float32)
     for j in range(n_poll):
         W_poll_stack[j] = fuse_alpha_weighted_W_planes(
-            W_per_group, a_alpha[j], cell_id, cams_cells,
+            S_per_group,
+            a_alpha[j],
+            cell_id,
+            cams_cells,
+            group_names=list(group_names),
+            log_label=f"K_Agriculture {alpha_result.pollutant_labels[j]}",
         )
 
     band_names = [cams_pollutant_var(x) for x in alpha_result.pollutant_labels]

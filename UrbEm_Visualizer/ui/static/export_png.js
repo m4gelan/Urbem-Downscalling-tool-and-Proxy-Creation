@@ -78,6 +78,7 @@ window.UrbEmExport = (function () {
         basemap_url: params.basemap_url,
         width: params.width,
         height: params.height,
+        scheme: params.scheme,
       }),
     });
     if (!r.ok) {

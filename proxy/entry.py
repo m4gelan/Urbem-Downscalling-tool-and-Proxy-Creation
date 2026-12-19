@@ -30,23 +30,19 @@ SECTORS = [
     "K_Agriculture",
 ]
 
-SECTORS_ENABLED = ["K_Agriculture"]
-# SECTORS_ENABLED = SECTORS
+SECTORS_ENABLED = ["F_Roads", "H_Aviation", "I_Offroad", "J_Waste", "K_Agriculture"]
+#SECTORS_ENABLED = SECTORS
 
 # Select area and or point matching
 AREA_WEIGHTS = True
-POINT_MATCHING = False
+POINT_MATCHING = True
 
 # Select countries to build — processed one by one
 COUNTRIES = [
-    "Austria",
-    "Netherlands",
-    "Spain",
-    "Germany",
-    "France",
+    "United Kingdom",
 ]
 
-CITY = "Cremona" # City for debug maps
+CITY = "London"  # City for debug maps
 
 # Info skips all, debug creates maps and other logs
 LOG_LEVEL = "INFO" # INFO | DEBUG option

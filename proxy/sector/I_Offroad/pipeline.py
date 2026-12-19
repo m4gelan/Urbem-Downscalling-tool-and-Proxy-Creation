@@ -310,7 +310,7 @@ def build(
                     float(np.sum(S_g)),
                     float(np.sum(W_g)),
                 )
-            del S_by_subgroup, S_mobile
+            del S_mobile
 
             alpha_sector_key = "I_Offroad"
             pol_list = [str(x).strip() for x in pols if str(x).strip()]
@@ -335,15 +335,15 @@ def build(
                 log.info(f"  {plab}: " + " ".join(parts) + f" (method {int(alpha_result.methods[j])})")
 
             for g in group_names:
-                if g not in W_by_subgroup:
+                if g not in S_by_subgroup:
                     raise ValueError(
-                        f"alpha group {g!r} has no W raster; keys W_by_subgroup={sorted(W_by_subgroup)}"
+                        f"alpha group {g!r} has no S raster; keys S_by_subgroup={sorted(S_by_subgroup)}"
                     )
-            W_per_group = [W_by_subgroup[g] for g in group_names]
+            S_per_group = [S_by_subgroup[g] for g in group_names]
 
             a_alpha = alpha_result.alpha.astype(np.float64)
             n_poll = a_alpha.shape[0]
-            n_g = len(W_per_group)
+            n_g = len(S_per_group)
             if a_alpha.shape[1] != n_g:
                 raise ValueError(f"alpha columns {a_alpha.shape[1]} != spatial groups {n_g}")
 
@@ -355,7 +355,12 @@ def build(
             try:
                 for j in range(n_poll):
                     W_j = fuse_alpha_weighted_W_planes(
-                        W_per_group, a_alpha[j], cell_id, cams_cells_mask,
+                        S_per_group,
+                        a_alpha[j],
+                        cell_id,
+                        cams_cells_mask,
+                        group_names=list(group_names),
+                        log_label=f"I_Offroad {alpha_result.pollutant_labels[j]}",
                     )
                     write_area_weight_plane(dst, j + 1, band_names[j], W_j)
             finally:
@@ -371,7 +376,11 @@ def build(
                             f"area_weights_debug.viz_pollutants: {label!r} not in alpha pollutant_labels"
                         )
                     w_poll[cams_pollutant_var(label)] = fuse_alpha_weighted_W_planes(
-                        W_per_group, a_alpha[ix], cell_id, cams_cells_mask,
+                        S_per_group,
+                        a_alpha[ix],
+                        cell_id,
+                        cams_cells_mask,
+                        group_names=list(group_names),
                     )
                 legend_alpha_html = alpha_legend_html(
                     alpha_result.pollutant_labels,
