@@ -1,0 +1,282 @@
+target_crs: EPSG:3035
+cell_m: 1000
+
+pollutants:
+  - NOx
+  - PM2.5
+  - PM10
+  - CO
+
+prepared_dir: Bottom-up against Urbem/prepared
+results_dir: Bottom-up against Urbem/results
+
+city_order:
+  - Milan
+  - Cremona
+  - Amsterdam
+  - Rotterdam
+  - London
+
+cams:
+  source_type_indices: [1, 2]
+  files:
+    2019: INPUT/Emissions/CAMS-REG-v8_1_emissions_year2019.nc
+    2021: INPUT/Emissions/CAMS-REG-v8_1_emissions_year2021.nc
+  gnfr_categories:
+    F_Roads: [6, 7, 8, 9]
+    I_Offroad: [12]
+    G_Shipping: [10]
+    H_Aviation: [11]
+    C_OtherCombustion: [3]
+    A_PublicPower: [1]
+    B_Industry: [2]
+  # Vertices per CAMS edge, including corners. Both modes run for every city.
+  modes:
+    - sub_cams_shares
+    - synthetic_cams
+  edge_samples: 8
+  area_tol_frac: 1.0e-6
+  mass_tol_frac: 1.0e-6
+  mass_tol_kg: 0.001
+
+# Italy: SNAP files. Year 2021 on the bottom-up and on UrbEm.
+countries:
+  italy:
+    bu_nc_pattern: "diffemi_annual_tons.{snap:02d}.cf.nc"
+    bu_vars:
+      NOx: deNOX
+      PM2.5: dePM25
+      PM10: dePM10
+      CO: deCO
+    sectors:
+      transport:
+        bu_snaps: [7]
+        v1_area_snaps: []
+        v1_line_snaps: [7]
+        v1_point_snaps: []
+        gnfr: [F_Roads]
+      stationary_combustion:
+        bu_snaps: [2]
+        v1_area_snaps: [2]
+        v1_line_snaps: []
+        v1_point_snaps: []
+        gnfr: [C_OtherCombustion]
+      industry_power:
+        bu_snaps: [1, 3, 4]
+        v1_area_snaps: [1, 3, 4]
+        v1_line_snaps: []
+        v1_point_snaps: [1, 3]
+        gnfr: [A_PublicPower, B_Industry]
+
+  # Netherlands: the Subsector column exists but is empty, so Wegverkeer cannot be
+  # separated from shipping or aviation. Verkeer en vervoer stays one block against
+  # GNFR F+I+G+H. Consumenten, Bouw, HDO, Natuur, Drinkwatervoorziening and GNFR C, D, E are excluded.
+  netherlands:
+    bu_stof:
+      NOx: "Stikstofoxiden (als NO2)"
+      PM2.5: "Fijnstof (PM2,5)"
+      PM10: "Fijnstof (PM10)"
+      CO: "Koolstofmonoxide"
+    excluded_bu_sectors:
+      - Consumenten
+      - Bouw
+      - "Handel, Diensten en Overheid (HDO)"
+      - Natuur
+      - Drinkwatervoorziening
+    # Present in the export, outside the sectors compared here.
+    skipped_bu_sectors:
+      - Landbouw
+      - Afvalverwijdering
+      - Riolering en waterzuiveringsinstallaties
+    sectors:
+      transport:
+        bu_sectors:
+          - Verkeer en vervoer
+        v1_area_snaps: [8, 11]
+        v1_line_snaps: [7]
+        v1_point_snaps: [8]
+        gnfr: [F_Roads, I_Offroad, G_Shipping, H_Aviation]
+      industry_power:
+        bu_sectors:
+          - Energiesector
+          - Overige industrie
+          - Raffinaderijen
+          - Chemische Industrie
+        v1_area_snaps: [1, 3, 4]
+        v1_line_snaps: []
+        v1_point_snaps: [1, 3]
+        gnfr: [A_PublicPower, B_Industry]
+
+  # London LAEI names. V1 uses the same SNAP split as the UrbEm area/line export.
+  london:
+    sheet: Emissions by Grid ID
+    columns:
+      year: Year
+      x: Easting
+      y: Northing
+      main: Main Source Category
+      sector: Sector
+      source: Source
+      unit: Emissions Unit
+    pollutant_columns:
+      NOx: nox
+      PM2.5: pm2.5
+      PM10: pm10
+      CO: co
+    sectors:
+      transport:
+        rules:
+          - main: Transport
+            sector: Road Transport
+            source_type: area
+        v1_area_snaps: []
+        v1_line_snaps: [7]
+        v1_point_snaps: []
+        gnfr: [F_Roads]
+      # LAEI heat and power is one layer: Domestic, plus Industrial and Commercial
+      # gas and other-fuel combustion. The workbook does not separate 1A2 manufacturing
+      # from 1A4 commercial, so that diffuse layer stays with GNFR C. Regulated Part A
+      # and Part B installations are points and stay with GNFR A+B.
+      stationary_combustion:
+        rules:
+          - main: Domestic
+            sector: Biomass
+            source_type: area
+          - main: Domestic
+            sector: Heat and Power Generation
+            source_type: area
+          - main: Industrial and Commercial
+            sector: Heat and Power Generation
+            source_type: area
+        v1_area_snaps: [2]
+        v1_line_snaps: []
+        v1_point_snaps: []
+        gnfr: [C_OtherCombustion]
+      industry_power:
+        rules:
+          - main: Industrial and Commercial
+            sector: Industrial Processes
+            source_type: point
+            source:
+              - Part A1
+              - Part A2/B
+              - Part A2 / B
+        v1_area_snaps: [1, 3, 4]
+        v1_line_snaps: []
+        v1_point_snaps: [1, 3]
+        gnfr: [A_PublicPower, B_Industry]
+
+cities:
+  Milan:
+    year: 2021
+    country_iso3: ITA
+    country_map: italy
+    domain:
+      xmin: 4235896.37
+      ymin: 2462576.427
+      xmax: 4280536.073
+      ymax: 2507106.907
+    paths:
+      v2_dir: Output/UrbEm_v2/Milan_Lombardy_2021
+      v2_crs: EPSG:3035
+      v1_dir: Output/Urbem_V1/Milan
+      v1_crs: EPSG:32632
+      bu_dir: Bottom_up/Italy
+      bu_crs: EPSG:32632
+
+  Cremona:
+    year: 2021
+    country_iso3: ITA
+    country_map: italy
+    domain:
+      xmin: 4299555.626
+      ymin: 2424830.934
+      xmax: 4344184.944
+      ymax: 2469311.407
+    paths:
+      v2_dir: Output/UrbEm_v2/Cremona_Lombardy_2021
+      v2_crs: EPSG:3035
+      v1_dir: Output/Urbem_V1/Cremona
+      v1_crs: EPSG:32632
+      bu_dir: Bottom_up/Italy
+      bu_crs: EPSG:32632
+
+  Amsterdam:
+    year: 2019
+    country_iso3: NLD
+    country_map: netherlands
+    domain:
+      xmin: 3958383.26
+      ymin: 3248956.95
+      xmax: 3989993.24
+      ymax: 3275482.36
+    paths:
+      v2_dir: Output/UrbEm_v2/Amsterdam_1km_2019
+      v2_crs: EPSG:4326
+      v1_dir: Output/Urbem_V1/Amsterdam
+      v1_crs: EPSG:32631
+      bu_pickle: Bottom_up/Netherlands/ER_DataExport_emissies.pkl
+      bu_shapefile: Bottom_up/Netherlands/vk5vk1/vk5vk1.shp
+      bu_crs: EPSG:28992
+
+  Rotterdam:
+    year: 2019
+    country_iso3: NLD
+    country_map: netherlands
+    domain:
+      xmin: 3901937.12
+      ymin: 3203068.51
+      xmax: 3952365.54
+      ymax: 3229099.60
+    paths:
+      v2_dir: Output/UrbEm_v2/Rotterdam_1_2019
+      v2_crs: EPSG:4326
+      v1_dir: Output/Urbem_V1/Rotterdam
+      v1_crs: EPSG:32631
+      bu_pickle: Bottom_up/Netherlands/ER_DataExport_emissies.pkl
+      bu_shapefile: Bottom_up/Netherlands/vk5vk1/vk5vk1.shp
+      bu_crs: EPSG:28992
+
+  London:
+    year: 2019
+    country_iso3: GBR
+    country_map: london
+    domain:
+      xmin: 3606595.92
+      ymin: 3189520.71
+      xmax: 3637889.45
+      ymax: 3216180.48
+    paths:
+      v2_dir: Output/UrbEm_v2/United Kingdom_2019
+      v2_crs: EPSG:3035
+      v1_dir: Output/OLD/London
+      v1_crs: EPSG:3035
+      bu_xlsx: Bottom_up/London/LAEI-2019-Emissions-Summary-including-Forecast.xlsx
+      bu_crs: EPSG:27700
+
+figures:
+  weight: bu
+  source_scope: area_only
+  divergence_scale: city
+  diagnostic_maps:
+    - city: Amsterdam
+      sector: transport
+      pollutant: NOx
+      cams_cell_id: null
+      value_label: kg/yr
+    - city: London
+      sector: transport
+      pollutant: NOx
+      cams_cell_id: null
+      value_label: kg/yr
+  divergence_maps:
+    - city: Amsterdam
+      sector: transport
+      pol_a: NOx
+      pol_b: PM10
+      cams_cell_id: null
+    - city: Rotterdam
+      sector: transport
+      pol_a: NOx
+      pol_b: PM2.5
+      cams_cell_id: null

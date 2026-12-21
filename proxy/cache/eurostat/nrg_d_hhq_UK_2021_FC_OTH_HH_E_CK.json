@@ -1,0 +1,174 @@
+{
+  "version": "2.0",
+  "class": "dataset",
+  "label": "Households energy consumption - quantities",
+  "source": "ESTAT",
+  "updated": "2026-06-09T11:00:00+0200",
+  "value": {},
+  "id": [
+    "freq",
+    "nrg_bal",
+    "siec",
+    "unit",
+    "geo",
+    "time"
+  ],
+  "size": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "dimension": {
+    "freq": {
+      "label": "Time frequency",
+      "category": {
+        "index": {
+          "A": 0
+        },
+        "label": {
+          "A": "Annual"
+        }
+      }
+    },
+    "nrg_bal": {
+      "label": "Energy balance",
+      "category": {
+        "index": {
+          "FC_OTH_HH_E_CK": 0
+        },
+        "label": {
+          "FC_OTH_HH_E_CK": "Final consumption - other sectors - households - energy use - cooking"
+        }
+      }
+    },
+    "siec": {
+      "label": "Standard international energy product classification (SIEC)",
+      "category": {
+        "index": {
+          "TOTAL": 0
+        },
+        "label": {
+          "TOTAL": "Total"
+        }
+      }
+    },
+    "unit": {
+      "label": "Unit of measure",
+      "category": {
+        "index": {
+          "TJ": 0
+        },
+        "label": {
+          "TJ": "Terajoule"
+        }
+      }
+    },
+    "geo": {
+      "label": "Geopolitical entity (reporting)",
+      "category": {
+        "index": {
+          "UK": 0
+        },
+        "label": {
+          "UK": "United Kingdom"
+        }
+      }
+    },
+    "time": {
+      "label": "Time",
+      "category": {
+        "index": {
+          "2021": 0
+        },
+        "label": {
+          "2021": "2021"
+        }
+      }
+    }
+  },
+  "extension": {
+    "lang": "EN",
+    "description": "<p>Annual quantities of energy used in households, disaggregated by end-use (such as space heating, water heating, cooking and appliances) and by Standard International Energy Product Classification (SIEC) fuel families, collected under Regulation (EC) No 1099/2008.</p>",
+    "id": "NRG_D_HHQ",
+    "agencyId": "ESTAT",
+    "version": "1.0",
+    "datastructure": {
+      "id": "NRG_D_HHQ",
+      "agencyId": "ESTAT",
+      "version": "49.0"
+    },
+    "annotation": [
+      {
+        "type": "CREATED",
+        "date": "2020-04-29T14:28:01+0200"
+      },
+      {
+        "type": "DISSEMINATION_DOI_XML",
+        "title": "<adms:identifier xmlns:adms=\"http://www.w3.org/ns/adms#\" xmlns:skos=\"http://www.w3.org/2004/02/skos/core.html\" xmlns:dct=\"http://purl.org/dc/terms/\" xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><adms:Identifier rdf:about=\"https://doi.org/10.2908/NRG_D_HHQ\"><skos:notation rdf:datatype=\"http://purl.org/spar/datacite/doi\">10.2908/NRG_D_HHQ</skos:notation><dct:creator rdf:resource=\"http://publications.europa.eu/resource/authority/corporate-body/ESTAT\"/><dct:issued rdf:datatype=\"http://www.w3.org/2001/XMLSchema#date\">2023-01-19</dct:issued></adms:Identifier></adms:identifier>"
+      },
+      {
+        "type": "DISSEMINATION_OBJECT_TYPE",
+        "title": "DATASET"
+      },
+      {
+        "type": "DISSEMINATION_TIMESTAMP_DATA",
+        "date": "2026-06-09T11:00:00+0200"
+      },
+      {
+        "type": "DISSEMINATION_TIMESTAMP_GLOBAL",
+        "date": "2026-10-02T11:00:00+0200"
+      },
+      {
+        "type": "DISSEMINATION_TIMESTAMP_PLANNED",
+        "date": "2026-10-02T11:00:00+0200"
+      },
+      {
+        "type": "OBS_COUNT",
+        "title": "67178"
+      },
+      {
+        "type": "OBS_PERIOD_OVERALL_LATEST",
+        "title": "2024"
+      },
+      {
+        "type": "OBS_PERIOD_OVERALL_OLDEST",
+        "title": "2010"
+      },
+      {
+        "type": "SOURCE_INSTITUTIONS",
+        "text": "Eurostat"
+      },
+      {
+        "type": "UPDATE_DATA",
+        "date": "2026-06-09T11:00:00+0200"
+      },
+      {
+        "type": "UPDATE_STRUCTURE",
+        "date": "2026-05-08T23:00:00+0200"
+      }
+    ],
+    "positions-with-no-data": {
+      "freq": [
+        0
+      ],
+      "nrg_bal": [
+        0
+      ],
+      "siec": [
+        0
+      ],
+      "unit": [
+        0
+      ],
+      "geo": [
+        0
+      ],
+      "time": [
+        0
+      ]
+    }
+  }
+}

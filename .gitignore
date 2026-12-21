@@ -25,6 +25,7 @@ INPUT/Preprocess/OSM/_source
 Output/
 OLD CODES/
 Comparison/
+Bottom_up/
 report/
 Comparaison/
 # Common data / geospatial formats
@@ -53,6 +54,10 @@ Comparaison/
 *.jpg
 *.html
 *.pdf
+
+# README figures
+!docs/figures/
+!docs/figures/*.png
 
 # Archives
 *.zip

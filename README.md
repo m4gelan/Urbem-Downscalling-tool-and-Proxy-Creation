@@ -1,21 +1,30 @@
 # UrbEM Downscaling Tool and Proxy Creation
 
-Welcome to the V2 UrbEm dowscaling tool. This repository builds air-pollution emission maps for European cities and regions at **100 m** or **1 km** resolution. It uses the **CAMS-REG-ANT** inventory (emissions by GNFR sector on a European grid) and spatial **proxy weights** to distribute those totals onto a finer grid.
+Welcome to the V2 UrbEm downscaling tool. This repository builds air-pollution emission maps for European cities and regions at **100 m** or **1 km** resolution. It uses the **CAMS-REG-ANT** inventory (emissions by GNFR sector on a European grid) and spatial **proxy weights** to distribute those totals onto a finer grid.
 
 This work was developed for the **Metronome** city project by Léo Pillac-Mage.
+
+<p align="center">
+  <img src="docs/figures/ioannina_2019_nox.png" width="48%" alt="Downscaled NOx emissions over Ioannina, 2019">
+  <img src="docs/figures/ioannina_2019_pm25.png" width="48%" alt="Downscaled PM2.5 emissions over Ioannina, 2019">
+</p>
+<p align="center">
+  <img src="docs/figures/kozani_2019_nox.png" width="48%" alt="Downscaled NOx emissions over Kozani, 2019">
+  <img src="docs/figures/kozani_2019_pm25.png" width="48%" alt="Downscaled PM2.5 emissions over Kozani, 2019">
+</p>
+<p align="center"><em>Downscaled CAMS-REG emissions at 100 m for 2019: NOx and PM<sub>2.5</sub> over Ioannina (top) and Kozani (bottom). Area sources are shown as the fine grid; large facilities remain as point sources.</em></p>
 
 ---
 
 ## How the pipeline fits together
 
-1. **INPUT/** — raw datasets (CAMS emissions, OSM extracts, CORINE, population, etc.) and preprocessing scripts.
-2. **proxy/** — builds sector proxy weights (GeoTIFFs) from those inputs.
-3. **UrbEm_Visualizer/** — applies proxy weights to CAMS totals for a chosen domain and writes downscaled emission grids (100 m or 1 km, selectable in the UI).
-4. **Transform_for_citychem/** — converts UrbEm outputs from GNFR folders into **SNAP** CSV files for CityChem (area, point, and road line sources).
+1. **INPUT/** — CAMS-REG NetCDF files live in `INPUT/Emissions/`. Proxy reference datasets (OSM extracts, CORINE, population, etc.) and preprocessing scripts also sit under `INPUT/`.
+2. **proxy/** — builds sector proxy weights (GeoTIFFs) from those inputs and writes them to `INPUT/Proxy_weights/`.
+3. **UrbEm_Visualizer/** — applies proxy weights to CAMS totals for a chosen domain and writes downscaled emission grids (100 m or 1 km, selectable in the UI) to `Output/UrbEm_v2/<run_name>/`.
 
 The **Urbem_V1/** folder holds the original **R** downscaling scripts (reference / legacy). The current workflow uses the Python stack above.
 
-Typical flow: get proxy weights → run the visualizer → optionally transform for CityChem.
+Typical flow: obtain CAMS files and proxy weights → run the visualizer.
 
 ---
 
@@ -36,17 +45,13 @@ PDM_local/
 ├── UrbEm_Visualizer/
 │   ├── run.py                  # Desktop UI or headless CLI
 │   └── config/run/             # Run configs (auto-saved when you run from the UI)
-├── Urbem_V1/                   # Legacy R downscaling (CAMS v8.1, UECT / CityChem CSV)
+├── Urbem_V1/                   # Legacy R downscaling (CAMS v8.1)
 │   ├── 1_UrbEm_pointsources_CAMS8.1.R
 │   ├── 2_UrbEm_areasources_CAMS8.1.R
 │   ├── 3_UrbEm_linesources_CAMS8.1.R
 │   └── *.R                     # Helper scripts (CAMS read, proxies, OSM roads)
-├── Transform_for_citychem/
-│   ├── transform.py            # GNFR → SNAP export for CityChem
-│   └── config.yaml             # City domain, paths, SNAP mapping
 └── Output/                     # Created when you run pipelines (not in git)
-    ├── UrbEm/<run_name>/       # New downscaling results (UrbEm_Visualizer)
-    └── CityChem/<city>/        # CityChem CSVs (Transform_for_citychem)
+    └── UrbEm_v2/<run_name>/    # New downscaling results (UrbEm_Visualizer)
 ```
 
 For a full list of proxy input datasets and download URLs, see [INPUT/Proxy/Dataset_sources.md](INPUT/Proxy/Dataset_sources.md).
@@ -57,18 +62,16 @@ For a full list of proxy input datasets and download URLs, see [INPUT/Proxy/Data
 
 ## CAMS emissions data
 
-**Jeroen Kuenen (TNO)** — [jeroen.kuenen@tno.nl](mailto:jeroen.kuenen@tno.nl) — is the contact for **CAMS-REG** inventory access.
-
-Through the project API (coming soon), anyone can download CAMS for the supported reference years:
+CAMS-REG files belong in `INPUT/Emissions/`:
 
 ```text
-GET /api/v1/cams?year=2019
-GET /api/v1/cams?year=2021
+INPUT/Emissions/CAMS-REG-v8_1_emissions_year2019.nc
+INPUT/Emissions/CAMS-REG-v8_1_emissions_year2021.nc
 ```
 
-Place the NetCDF files under `INPUT/Emissions/` (see [UrbEm_Visualizer/config/expected_inputs_filepaths.yaml](UrbEm_Visualizer/config/expected_inputs_filepaths.yaml)).
+For the moment, contact **Jeroen Kuenen (TNO)** — [jeroen.kuenen@tno.nl](mailto:jeroen.kuenen@tno.nl) — to obtain the CAMS-REG inventory. A download link is planned for a later release.
 
-All proxy weights and downscaling workflows in this repo were built for **CAMS 2019**, and the same pipeline can be run for **CAMS 2021**. For **other CAMS years**, contact Jeroen Kuenen for **FTP access** from TNO — those files are not served through the API.
+All proxy weights and downscaling workflows in this repo were built for **CAMS 2019**, and the same pipeline can be run for **CAMS 2021**. For **other CAMS years**, contact Jeroen Kuenen for **FTP access** from TNO.
 
 ---
 
@@ -76,23 +79,28 @@ All proxy weights and downscaling workflows in this repo were built for **CAMS 2
 
 ## Quick start: use pre-built proxy weights
 
-For countries that have already been processed, sector proxy weights can be fetched through the project download API (coming soon):
+Pre-built weights will be available for:
 
-```text
-GET /api/v1/proxy-weights?country=<Country>&year=<CAMS_YEAR>
-```
+- Netherlands
+- Spain
+- Italy
+- United Kingdom
 
-After download, place the GeoTIFFs under:
+A download link is planned for a later release.
+
+After you have the files, place the GeoTIFFs under:
 
 ```text
 INPUT/Proxy_weights/
 ```
 
-Pre-built weights are currently available for:
+A download link is planned for a later release. After you have the files, place the GeoTIFFs under:
 
-- France, Austria, Greece, Belgium, Spain, Italy, Germany, Switzerland
+```text
+INPUT/Proxy_weights/
+```
 
-These were built for **CAMS 2019**; the same countries can be processed for **CAMS 2021** by rebuilding proxies with `CAMS_YEAR = 2021` in [proxy/entry.py](proxy/entry.py).
+These weights were built for **CAMS 2019**; the same countries can be processed for **CAMS 2021** by rebuilding proxies with `CAMS_YEAR = 2021` in [proxy/entry.py](proxy/entry.py).
 
 If your country is listed above, skip proxy generation and go to [Run the visualizer](#run-the-visualizer).
 
@@ -104,13 +112,7 @@ If your country is listed above, skip proxy generation and go to [Run the visual
 
 Use this path when your country is not covered, or you want to regenerate proxies for a different CAMS year.
 
-Input datasets can also be retrieved via the project API (coming soon):
-
-```text
-GET /api/v1/input-datasets?bundle=proxy
-```
-
-Until then, see [INPUT/Proxy/Dataset_sources.md](INPUT/Proxy/Dataset_sources.md) for manual download links.
+See [INPUT/Proxy/Dataset_sources.md](INPUT/Proxy/Dataset_sources.md) for download links to the input datasets.
 
 ### Prerequisites
 
@@ -193,12 +195,12 @@ This opens a local desktop app (PyWebView + Flask). From there you can:
 
 **You do not need to write a YAML config by hand.** The app builds the run configuration from your choices (country, validated inputs, domain, pollutants, output resolution) and saves it automatically to `UrbEm_Visualizer/config/run/` when you start a run.
 
-Downscaled outputs are written to `Output/UrbEm/<run_name>/`. This folder is **created automatically** when you run the pipeline (one subfolder per run, named from your config). It is not part of the repository — see `.gitignore`.
+Downscaled outputs are written to `Output/UrbEm_v2/<run_name>/`. This folder is **created automatically** when you run the pipeline (one subfolder per run, named from your config). It is not part of the repository — see `.gitignore`.
 
 ### Headless run (single sector)
 
 ```bash
-python UrbEm_Visualizer/run.py --no-ui --config UrbEm_Visualizer/config/run/Athens_2019.yaml --sector C_OtherCombustion
+python UrbEm_Visualizer/run.py --no-ui --config UrbEm_Visualizer/config/run/Amsterdam_1km_2019.yaml --sector C_OtherCombustion
 ```
 
 Omit `--sector` to run all sectors defined in the config.
@@ -208,11 +210,14 @@ Omit `--sector` to run all sectors defined in the config.
 The UI writes configs for you. The files below are **saved examples** from past runs — useful mainly for `--no-ui` CLI runs or inspection:
 
 
-| Config                                                               | Country | Notes              |
-| -------------------------------------------------------------------- | ------- | ------------------ |
-| [Athens_2019.yaml](UrbEm_Visualizer/config/run/Athens_2019.yaml)     | Greece  | 1 km output        |
-| [Ioannina_2019.yaml](UrbEm_Visualizer/config/run/Ioannina_2019.yaml) | Greece  | 100 m, city domain |
-| [Kozani_2019.yaml](UrbEm_Visualizer/config/run/Kozani_2019.yaml)     | Greece  | 100 m, city domain |
+| Config                                                                         | Country         | Notes              |
+| ------------------------------------------------------------------------------ | --------------- | ------------------ |
+| [Amsterdam_1km_2019.yaml](UrbEm_Visualizer/config/run/Amsterdam_1km_2019.yaml) | Netherlands     | 1 km output        |
+| [Rotterdam_1_2019.yaml](UrbEm_Visualizer/config/run/Rotterdam_1_2019.yaml)     | Netherlands     | 1 km output        |
+| [Barcelona_2019.yaml](UrbEm_Visualizer/config/run/Barcelona_2019.yaml)         | Spain           | 100 m, city domain |
+| [Barcelona_1km_2019.yaml](UrbEm_Visualizer/config/run/Barcelona_1km_2019.yaml) | Spain           | 1 km output        |
+| [United Kingdom_2019.yaml](UrbEm_Visualizer/config/run/United%20Kingdom_2019.yaml) | United Kingdom | 1 km output        |
+| [Milan_Lombardy_2021.yaml](UrbEm_Visualizer/config/run/Milan_Lombardy_2021.yaml) | Italy         | 1 km, CAMS 2021    |
 
 
 Expected input layout and sector modes (area-only vs point vs both) are documented in [UrbEm_Visualizer/config/expected_inputs_filepaths.yaml](UrbEm_Visualizer/config/expected_inputs_filepaths.yaml).
@@ -245,43 +250,7 @@ Each main script has an **INPUT** block at the top (paths, urban domain, site na
 
 Outputs are **UECT-formatted CSV** files for EPISODE-CityChem. Requires R packages such as `raster`, `sf`, `ncdf4`, `reshape2`, and for roads `osmdata`, `lwgeom`.
 
-For new work, use **UrbEm_Visualizer** and **Transform_for_citychem** instead.
-
----
-
-
-
-## Transform for CityChem
-
-The scripts under `Transform_for_citychem/` convert UrbEm downscaling results into **SNAP** source files for CityChem:
-
-- `area_source_<City>.csv`
-- `point_source_<City>.csv`
-- `line_source_<City>_F*.csv` (road categories F1–F4)
-
-Edit [Transform_for_citychem/config.yaml](Transform_for_citychem/config.yaml) (`Input_folder`, `Output_folder`, `domain`, `EPSG`, `Grid_step_m`, `Roads_lines`, `SNAP_TO_GNFR`). Set `Input_folder` to your downscaling run under `Output/UrbEm/<run_name>/`, then run:
-
-```bash
-python Transform_for_citychem/transform.py
-```
-
-GNFR → SNAP mapping used in the config:
-
-```yaml
-SNAP_TO_GNFR:
-  SNAP_1: A_PublicPower
-  SNAP_2: C_OtherCombustion
-  SNAP_3: B_Industry
-  SNAP_5: D_Fugitive
-  SNAP_6: E_Solvents
-  SNAP_7: F_Roads
-  SNAP_8:
-    - G_Shipping
-    - H_Aviation
-    - I_Offroad
-  SNAP_9: J_Waste
-  SNAP_10: K_Agriculture
-```
+For new work, use **UrbEm_Visualizer** instead.
 
 ---
 
@@ -290,13 +259,13 @@ SNAP_TO_GNFR:
 ## Credits and contact
 
 
-| Role                                             | Detail                                                           |
-| ------------------------------------------------ | ---------------------------------------------------------------- |
-| Development                                      | Léo Pillac-Mage                                                  |
-| Project                                          | Metronome city project/Master's thesis at EPFL                   |
-| CAMS data                                        | Copernicus Atmosphere Monitoring Service (CAMS-REG)              |
-| CAMS access (API 2019/2021; FTP for other years) | [jeroen.kuenen@tno.nl](mailto:jeroen.kuenen@tno.nl) (TNO)        |
-| Proxy input documentation                        | [INPUT/Proxy/Dataset_sources.md](INPUT/Proxy/Dataset_sources.md) |
+| Role                          | Detail                                                           |
+| ----------------------------- | ---------------------------------------------------------------- |
+| Development                   | Léo Pillac-Mage                                                  |
+| Project                       | Metronome city project/Master's thesis at EPFL                   |
+| CAMS data                     | Copernicus Atmosphere Monitoring Service (CAMS-REG)              |
+| CAMS access                   | [jeroen.kuenen@tno.nl](mailto:jeroen.kuenen@tno.nl) (TNO)        |
+| Proxy input documentation     | [INPUT/Proxy/Dataset_sources.md](INPUT/Proxy/Dataset_sources.md) |
 
 
-Supported CAMS years in this repo: **2019** and **2021** (via API when live). For other years, request FTP access from TNO. To use a different year end-to-end, set the matching `CAMS_YEAR` in `proxy/entry.py` and select the same year in the visualizer.
+Supported CAMS years in this repo: **2019** and **2021**. For other years, request FTP access from TNO. To use a different year end-to-end, set the matching `CAMS_YEAR` in `proxy/entry.py` and select the same year in the visualizer.
